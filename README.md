@@ -22,3 +22,15 @@ Dữ liệu không nằm trong repo: trang gọi Web App Apps Script (thư mục
 6. Mở trang GitHub → **Cài đặt** → dán địa chỉ `/exec` và mã khóa.
 
 Khi sửa code Apps Script: **Triển khai** → **Quản lý bản triển khai** → ✏ → *Phiên bản*: **Mới** → Triển khai (giữ nguyên địa chỉ).
+
+## Kế hoạch xếp file (Claude soạn, script chạy)
+
+Khi Claude không tự chuyển được file (kết nối Drive của Claude chỉ sửa được file do chính nó tạo), Claude soạn file
+`ke-hoach-xep <ngày>.json` vào `_TIN MOI/_HANG CHO (bản tin ghi, script tải)`. Script chạy bằng quyền của chủ Drive:
+
+- Trang hiện nút **▶ Chạy kế hoạch xếp (N thao tác)** → bấm để chạy ngay; hoặc
+- Lịch quét mỗi giờ tự chạy kế hoạch trước khi quét.
+
+Thao tác: `move` (chuyển + đổi tên, tạo thư mục nếu thiếu, đánh lại STT theo ngày), `copy`, `trash`,
+`duan` (thêm/sửa dòng SD_DUAN), `quanhe` (thêm dòng SD_QUANHE nếu chưa có). Chạy xong file đổi tên thành `da-chay … .json`,
+kết quả/lỗi từng thao tác ghi ngay trong file.

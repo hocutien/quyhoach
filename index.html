@@ -119,6 +119,7 @@ dialog input{width:100%}
 <header>
   <h1>Quy hoạch Duyên Hải – Trà Vinh cũ</h1>
   <span class="sub" id="meta">Đang tải…</span>
+  <button class="btn pri" id="b-kh" hidden title="Chạy kế hoạch xếp file Claude đã soạn sẵn trong _TIN MOI/_HANG CHO">▶ Chạy kế hoạch xếp</button>
   <button class="btn" id="b-quet" title="Quét lại toàn bộ thư mục Drive (mất khoảng 1 phút)">↻ Quét lại Drive</button>
   <button class="btn" id="b-cfg">Cài đặt</button>
 </header>
@@ -227,7 +228,7 @@ function docName(n){let s=esc(n).replace(/^\d+\.\s*(\d{2}|xx)\.(\d{2}|xx)\.\d{4}
 async function load(){
   $("meta").textContent="Đang tải…";
   try{
-    const j=await api("tai"); DATA=j.data; prep(); drawGraph(); drawCatalog(); drawQueue();
+    const j=await api("tai"); DATA=j.data; prep(); drawGraph(); drawCatalog(); drawQueue(); drawKeHoach();
   }catch(e){ $("meta").textContent="Chưa tải được: "+e.message; }
 }
 function prep(){
@@ -449,6 +450,13 @@ function drawQueue(){
 
 $("b-quet").onclick=async()=>{const b=$("b-quet");b.disabled=true;b.textContent="Đang quét Drive…";
   try{await api("quet");await load();toast("Đã quét lại toàn bộ")}catch(e){toast(e.message)}b.disabled=false;b.textContent="↻ Quét lại Drive"};
+
+function drawKeHoach(){const b=$("b-kh"),ds=(DATA&&DATA.kehoach)||[],con=ds.filter(k=>!k.loi&&k.xong<k.tong);
+  b.hidden=!con.length; if(con.length) b.textContent="▶ Chạy kế hoạch xếp ("+con.reduce((s,k)=>s+k.tong-k.xong,0)+" thao tác)";
+  ds.filter(k=>k.loi).forEach(k=>toast(k.ten+": "+k.loi,6000));}
+$("b-kh").onclick=async()=>{const b=$("b-kh");b.disabled=true;b.textContent="Đang xếp file… (tối đa ~5 phút)";
+  try{const j=await api("kehoach");const t=(j.ket||[]).map(k=>k.ten+": xong "+k.xong+"/"+k.tong+(k.loi?" – lỗi "+k.loi+(k.loiCt&&k.loiCt.length?" ("+k.loiCt.join("; ")+")":""):"")).join(" | ");
+    await load();toast(t||"Không có kế hoạch nào",9000)}catch(e){toast(e.message,6000)}b.disabled=false;drawKeHoach()};
 
 showTab(LS.get("qh_tab")||"sodo");
 if(CFG.url&&CFG.key) load(); else { $("meta").textContent="Chưa kết nối"; openCfg(); }

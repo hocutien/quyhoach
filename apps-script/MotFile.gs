@@ -194,7 +194,7 @@ function doPost(e) {
   if (!req.k || req.k !== prop_('MA_KHOA')) return json_({ ok: false, err: 'Sai mã khóa' });
   const lock = LockService.getScriptLock();
   try {
-    const needLock = ['duyet', 'bo', 'phanloai', 'quet', 'vitri', 'quanhe'].indexOf(req.a) >= 0;
+    const needLock = ['duyet', 'bo', 'phanloai', 'quet', 'vitri', 'quanhe', 'kehoach'].indexOf(req.a) >= 0;
     if (needLock) lock.waitLock(60000);
     switch (req.a) {
       case 'datgemini': {
@@ -210,6 +210,7 @@ function doPost(e) {
       case 'duyet': return json_({ ok: true, ket: duyet_(req) });
       case 'bo': return json_({ ok: true, ket: boQua_(req.row) });
       case 'quet': quetToanBo(); return json_({ ok: true });
+      case 'kehoach': { const kq = chayKeHoach_(); quetToanBo(); return json_({ ok: true, ket: kq }); }
       case 'vitri': return json_({ ok: true, ket: luuViTri_(req.items || []) });
       case 'quanhe': return json_({ ok: true, ket: themQuanHe_(req) });
       default: return json_({ ok: false, err: 'Lệnh không rõ: ' + req.a });
@@ -225,6 +226,7 @@ function doPost(e) {
 function taiDuLieu_() {
   const p = buildPayload_();
   p.queue = docHangCho_();
+  try { p.kehoach = dsKeHoach_().map(x => ({ ten: x.ten, tong: x.tong, xong: x.xong, loi: x.loi || '' })); } catch (x) { p.kehoach = []; }
   p.nhan = NHAN;
   return p;
 }
@@ -244,7 +246,8 @@ function docHangCho_() {
 }
 
 /* ---------- Quét Drive & bộ đệm ---------- */
-function quetToanBo() {
+function quetToanBo(e) {
+  if (e && e.triggerUid) { try { chayKeHoach_(); } catch (x) {} }
   const root = DriveApp.getFolderById(ROOT_ID);
   const tree = scanFolder_(root, '');
   writeCache_(tree);
@@ -595,4 +598,86 @@ function themQuanHe_(req) {
   }
   sh.appendRow([req.s, req.t, req.loai || 'Cụ thể hóa', req.l || '']);
   return 'them';
+}
+
+/* ---------- Kế hoạch xếp file (Claude soạn sẵn, script chạy bằng quyền của anh) ----------
+ * File JSON tên "ke-hoach-xep*.json" đặt trong thư mục CACHE_PATH (_TIN MOI/_HANG CHO …).
+ * { "ten": "...", "ops": [ {op:"move", id, to:"đường dẫn" | toId, sub, ten},
+ *                         {op:"trash", id}, {op:"duan", row:[7 cột SD_DUAN]}, {op:"quanhe", row:[4 cột]} ] }
+ * Chạy: nút "Chạy kế hoạch xếp" trên trang, hoặc tự chạy mỗi giờ cùng lịch quét Drive.
+ * Mỗi lần chạy tối đa ~4,5 phút; làm dở thì lần sau làm tiếp (đánh dấu ops[i].xong).
+ */
+const KH_RE = /^ke-hoach-xep.*\.json$/i;
+
+function dsKeHoach_() {
+  const dir = getPath_(CACHE_PATH, true), out = [];
+  const it = dir.getFiles();
+  while (it.hasNext()) {
+    const f = it.next();
+    if (!KH_RE.test(f.getName())) continue;
+    try {
+      const k = JSON.parse(f.getBlob().getDataAsString('UTF-8'));
+      const ops = k.ops || [];
+      out.push({ file: f, k, ten: k.ten || f.getName(), tong: ops.length, xong: ops.filter(o => o.xong).length });
+    } catch (x) { out.push({ file: f, k: null, ten: f.getName(), loi: 'JSON hỏng: ' + x.message }); }
+  }
+  return out;
+}
+
+function chayKeHoach_() {
+  const t0 = Date.now(), ketQua = [];
+  dsKeHoach_().forEach(p => {
+    if (!p.k) { ketQua.push({ ten: p.ten, loi: p.loi }); return; }
+    const ops = p.k.ops || [], cham = {};
+    let loi = 0;
+    for (let i = 0; i < ops.length; i++) {
+      const o = ops[i];
+      if (o.xong) continue;
+      if (Date.now() - t0 > 240000) break;
+      try {
+        o.kq = chayOp_(o, cham);
+        o.xong = true;
+      } catch (x) { o.loi = String(x && x.message || x).slice(0, 200); o.xong = true; loi++; }
+    }
+    Object.keys(cham).forEach(id => { try { danhSo_(DriveApp.getFolderById(id)); } catch (x) {} });
+    const xong = ops.filter(o => o.xong).length;
+    p.k.capNhat = Utilities.formatDate(new Date(), 'Asia/Ho_Chi_Minh', 'dd.MM.yyyy HH:mm');
+    p.file.setContent(JSON.stringify(p.k, null, 1));
+    if (xong === ops.length) p.file.setName(p.file.getName().replace(/^ke-hoach-xep/i, 'da-chay') .replace(/\.json$/i, ' (' + p.k.capNhat.replace(/[:\s]/g, '.') + ').json'));
+    ketQua.push({ ten: p.ten, tong: ops.length, xong, loi: ops.filter(o => o.loi).length,
+      loiCt: ops.filter(o => o.loi).map(o => (o.ten || o.id || '') + ': ' + o.loi).slice(0, 20) });
+  });
+  return ketQua;
+}
+
+function chayOp_(o, cham) {
+  if (o.op === 'move' || o.op === 'copy') {
+    let dich = o.toId ? DriveApp.getFolderById(o.toId) : getPath_(o.to, true);
+    if (o.toId && o.sub) String(o.sub).split('/').filter(Boolean).forEach(s => {
+      const it = dich.getFoldersByName(s); dich = it.hasNext() ? it.next() : dich.createFolder(s);
+    });
+    const f = DriveApp.getFileById(o.id);
+    const ten = o.ten ? sach_(o.ten.replace(/\.[A-Za-z0-9]{2,5}$/, '')) + ((o.ten.match(/\.[A-Za-z0-9]{2,5}$/) || [''])[0]) : f.getName();
+    if (o.op === 'copy') f.makeCopy(ten, dich);
+    else { f.moveTo(dich); if (f.getName() !== ten) f.setName(ten); }
+    cham[dich.getId()] = 1;
+    return dich.getName() + '/' + ten;
+  }
+  if (o.op === 'trash') { DriveApp.getFileById(o.id).setTrashed(true); return 'thùng rác'; }
+  if (o.op === 'duan') {
+    const sh = SpreadsheetApp.openById(SHEET_ID).getSheetByName(TAB_DUAN), row = o.row;
+    const n = Math.max(0, sh.getLastRow() - 1);
+    const v = n ? sh.getRange(2, 1, n, 4).getValues() : [];
+    const i = v.findIndex(r => String(r[0]) === row[0] || String(r[3]) === row[3]);
+    if (i >= 0) { sh.getRange(i + 2, 1, 1, row.length).setValues([row]); return 'sửa dòng ' + (i + 2); }
+    sh.appendRow(row); return 'thêm dự án ' + row[0];
+  }
+  if (o.op === 'quanhe') {
+    const sh = SpreadsheetApp.openById(SHEET_ID).getSheetByName(TAB_QUANHE), row = o.row;
+    const n = Math.max(0, sh.getLastRow() - 1);
+    const v = n ? sh.getRange(2, 1, n, 2).getValues() : [];
+    if (v.some(r => r[0] === row[0] && r[1] === row[1])) return 'đã có';
+    sh.appendRow(row); return 'thêm quan hệ';
+  }
+  throw new Error('Thao tác không rõ: ' + o.op);
 }
