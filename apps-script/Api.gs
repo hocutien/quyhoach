@@ -428,7 +428,7 @@ function themQuanHe_(req) {
 
 /* ---------- Kế hoạch xếp file (Claude soạn sẵn, script chạy bằng quyền của anh) ----------
  * File JSON tên "ke-hoach-xep*.json" đặt trong thư mục CACHE_PATH (_TIN MOI/_HANG CHO …).
- * { "ten": "...", "ops": [ {op:"move", id, to:"đường dẫn" | toId, sub, ten},
+ * { "ten": "...", "ops": [ {op:"move", id, to:"đường dẫn" | toId, sub, ten}, {op:"ren", id, ten} (đổi tên file/thư mục),
  *                         {op:"trash", id}, {op:"duan", row:[7 cột SD_DUAN]}, {op:"quanhe", row:[4 cột]} ] }
  * Chạy: nút "Chạy kế hoạch xếp" trên trang, hoặc tự chạy mỗi giờ cùng lịch quét Drive.
  * Mỗi lần chạy tối đa ~4,5 phút; làm dở thì lần sau làm tiếp (đánh dấu ops[i].xong).
@@ -488,6 +488,10 @@ function chayOp_(o, cham) {
     else { f.moveTo(dich); if (f.getName() !== ten) f.setName(ten); }
     cham[dich.getId()] = 1;
     return dich.getName() + '/' + ten;
+  }
+  if (o.op === 'ren') {
+    let it; try { it = DriveApp.getFolderById(o.id); } catch (x) { it = DriveApp.getFileById(o.id); }
+    const cu = it.getName(); it.setName(sach_(o.ten)); return cu + ' → ' + it.getName();
   }
   if (o.op === 'trash') { DriveApp.getFileById(o.id).setTrashed(true); return 'thùng rác'; }
   if (o.op === 'duan') {

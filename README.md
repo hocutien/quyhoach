@@ -31,6 +31,6 @@ Khi Claude không tự chuyển được file (kết nối Drive của Claude ch
 - Trang hiện nút **▶ Chạy kế hoạch xếp (N thao tác)** → bấm để chạy ngay; hoặc
 - Lịch quét mỗi giờ tự chạy kế hoạch trước khi quét.
 
-Thao tác: `move` (chuyển + đổi tên, tạo thư mục nếu thiếu, đánh lại STT theo ngày), `copy`, `trash`,
+Thao tác: `move` (chuyển + đổi tên, tạo thư mục nếu thiếu, đánh lại STT theo ngày), `ren` (đổi tên file/thư mục), `copy`, `trash`,
 `duan` (thêm/sửa dòng SD_DUAN), `quanhe` (thêm dòng SD_QUANHE nếu chưa có). Chạy xong file đổi tên thành `da-chay … .json`,
 kết quả/lỗi từng thao tác ghi ngay trong file.
