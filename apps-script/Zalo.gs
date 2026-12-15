@@ -523,3 +523,8 @@ function thuMucCon_(cha, ten) { const it = cha.getFoldersByName(ten); return it.
 function boDau_(s) { return String(s).normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/đ/g, 'd').replace(/Đ/g, 'D'); }
 function boDauHoa_(s) { return boDau_(s).toUpperCase().replace(/\s+/g, ' '); }
 function hoaChuDau_(s) { return String(s).toLowerCase().trim().replace(/(^|\s)(\S)/g, (m, a, b) => a + b.toUpperCase()); }
+
+
+/** Chạy tay trong trình chỉnh sửa (không cần trang web). */
+function chayKeHoachNgay() { Logger.log(JSON.stringify(chayKeHoach_(), null, 1)); }
+function xuLyZaloNgay() { Logger.log(JSON.stringify(xuLyZalo_(270000))); }
