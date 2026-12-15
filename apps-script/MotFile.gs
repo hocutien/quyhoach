@@ -194,7 +194,7 @@ function doPost(e) {
   if (!req.k || req.k !== prop_('MA_KHOA')) return json_({ ok: false, err: 'Sai mã khóa' });
   const lock = LockService.getScriptLock();
   try {
-    const needLock = ['duyet', 'bo', 'phanloai', 'quet', 'vitri', 'quanhe', 'kehoach'].indexOf(req.a) >= 0;
+    const needLock = ['duyet', 'bo', 'phanloai', 'quet', 'vitri', 'quanhe', 'kehoach', 'zalo'].indexOf(req.a) >= 0;
     if (needLock) lock.waitLock(60000);
     switch (req.a) {
       case 'datgemini': {
@@ -213,6 +213,7 @@ function doPost(e) {
       case 'kehoach': { const kq = chayKeHoach_(); quetToanBo(); return json_({ ok: true, ket: kq }); }
       case 'vitri': return json_({ ok: true, ket: luuViTri_(req.items || []) });
       case 'quanhe': return json_({ ok: true, ket: themQuanHe_(req) });
+      case 'zalo': return json_({ ok: true, ket: xuLyZalo_(240000), zalo: zaloTomTat_() }); // trong Zalo.gs
       default: return json_({ ok: false, err: 'Lệnh không rõ: ' + req.a });
     }
   } catch (x) {
@@ -228,6 +229,7 @@ function taiDuLieu_() {
   p.queue = docHangCho_();
   try { p.kehoach = dsKeHoach_().map(x => ({ ten: x.ten, tong: x.tong, xong: x.xong, loi: x.loi || '' })); } catch (x) { p.kehoach = []; }
   p.nhan = NHAN;
+  try { p.zalo = zaloTomTat_(); } catch (x) { p.zalo = null; } // trong Zalo.gs
   return p;
 }
 
@@ -603,6 +605,7 @@ function themQuanHe_(req) {
 /* ---------- Kế hoạch xếp file (Claude soạn sẵn, script chạy bằng quyền của anh) ----------
  * File JSON tên "ke-hoach-xep*.json" đặt trong thư mục CACHE_PATH (_TIN MOI/_HANG CHO …).
  * { "ten": "...", "ops": [ {op:"move", id, to:"đường dẫn" | toId, sub, ten}, {op:"ren", id, ten} (đổi tên file/thư mục),
+ *                         {op:"trungThi", id, voiId, neuKhac:{toId, sub, ten}} (trùng MD5 thì thùng rác, khác thì chuyển),
  *                         {op:"trash", id}, {op:"duan", row:[7 cột SD_DUAN]}, {op:"quanhe", row:[4 cột]} ] }
  * Chạy: nút "Chạy kế hoạch xếp" trên trang, hoặc tự chạy mỗi giờ cùng lịch quét Drive.
  * Mỗi lần chạy tối đa ~4,5 phút; làm dở thì lần sau làm tiếp (đánh dấu ops[i].xong).
@@ -668,6 +671,7 @@ function chayOp_(o, cham) {
     const cu = it.getName(); it.setName(sach_(o.ten)); return cu + ' → ' + it.getName();
   }
   if (o.op === 'trash') { DriveApp.getFileById(o.id).setTrashed(true); return 'thùng rác'; }
+  if (o.op === 'trungThi') return opTrungThi_(o, cham); // trong Zalo.gs
   if (o.op === 'duan') {
     const sh = SpreadsheetApp.openById(SHEET_ID).getSheetByName(TAB_DUAN), row = o.row;
     const n = Math.max(0, sh.getLastRow() - 1);

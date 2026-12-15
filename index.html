@@ -161,6 +161,12 @@ dialog input{width:100%}
     <input type="file" id="fi" multiple hidden accept=".pdf,.doc,.docx,image/*">
   </div>
   <div class="jobs" id="jobs"></div>
+  <div class="card" id="zalo-card">
+    <div class="top"><b>Zalo mới</b> <span class="hint" id="zl-meta"></span>
+      <button class="btn" id="b-zalo" title="Xử lý ngay các file đang nằm trong _ZALO_TAM (bình thường script tự chạy mỗi giờ)">▶ Xử lý _ZALO_TAM ngay</button></div>
+    <div class="stats" id="zl-stats"></div>
+    <div id="zl-list"></div>
+  </div>
   <h3 style="margin:4px 0 0">Hàng chờ duyệt</h3>
   <div class="queue" id="queue"></div>
 </section>
@@ -228,7 +234,7 @@ function docName(n){let s=esc(n).replace(/^\d+\.\s*(\d{2}|xx)\.(\d{2}|xx)\.\d{4}
 async function load(){
   $("meta").textContent="Đang tải…";
   try{
-    const j=await api("tai"); DATA=j.data; prep(); drawGraph(); drawCatalog(); drawQueue(); drawKeHoach();
+    const j=await api("tai"); DATA=j.data; prep(); drawGraph(); drawCatalog(); drawQueue(); drawKeHoach(); drawZalo();
   }catch(e){ $("meta").textContent="Chưa tải được: "+e.message; }
 }
 function prep(){
@@ -457,6 +463,16 @@ function drawKeHoach(){const b=$("b-kh"),ds=(DATA&&DATA.kehoach)||[],con=ds.filt
 $("b-kh").onclick=async()=>{const b=$("b-kh");b.disabled=true;b.textContent="Đang xếp file… (tối đa ~5 phút)";
   try{const j=await api("kehoach");const t=(j.ket||[]).map(k=>k.ten+": xong "+k.xong+"/"+k.tong+(k.loi?" – lỗi "+k.loi+(k.loiCt&&k.loiCt.length?" ("+k.loiCt.join("; ")+")":""):"")).join(" | ");
     await load();toast(t||"Không có kế hoạch nào",9000)}catch(e){toast(e.message,6000)}b.disabled=false;drawKeHoach()};
+
+/* ---------- Zalo mới (script tự xử lý _ZALO_TAM, không dùng Claude) ---------- */
+const ZL_KQ=["Xếp thẳng","Chờ duyệt","Bộ hồ sơ QHC xã","Bộ hồ sơ chưa rõ xã","Không liên quan","Trùng – thùng rác","Lỗi"];
+function drawZalo(){const z=DATA&&DATA.zalo;if(!z){$("zl-meta").textContent="(chưa cài caiDatZalo)";return}
+  $("zl-meta").innerHTML=`· 3 ngày qua · lần chạy cuối ${esc(z.luc||"chưa chạy")} · còn ${z.conTrongZalo} file trong _ZALO_TAM`+(z.banTin&&z.banTin.url?` · <a href="${z.banTin.url}" target="_blank" rel="noopener">${esc(z.banTin.ten)}</a>`:"");
+  $("zl-stats").innerHTML=ZL_KQ.filter(k=>z.dem[k]).map(k=>`<span>${esc(k)} <b>${z.dem[k]}</b></span>`).join("")||'<span class="hint">Chưa có file Zalo mới.</span>';
+  $("zl-list").innerHTML=z.ds.length?`<details><summary>Chi tiết ${z.ds.length} file</summary><div class="tbl-wrap"><table><thead><tr><th>Lúc</th><th>Kết quả</th><th>File</th><th>Đích / ghi chú</th></tr></thead><tbody>${z.ds.map(r=>`<tr><td>${esc(r.t)}</td><td><span class="tag">${esc(r.kq)}</span></td><td>${r.url?`<a href="${r.url}" target="_blank" rel="noopener">${esc(r.ten)}</a>`:esc(r.ten)}</td><td class="hint">${esc(r.dich||"")}${r.gc?" — "+esc(r.gc):""}</td></tr>`).join("")}</tbody></table></div></details>`:"";}
+$("b-zalo").onclick=async()=>{const b=$("b-zalo");b.disabled=true;b.textContent="Đang xử lý… (tối đa ~4 phút)";
+  try{const j=await api("zalo");const k=j.ket||{};await load();toast(`Zalo: ${k.tong||0} file – xếp thẳng ${k.xep||0}, chờ duyệt ${k.cho||0}, bộ hồ sơ ${k.bo||0}, trùng ${k.trung||0}, không liên quan ${k.klq||0}`+(k.conLai?`, còn ${k.conLai} để lượt sau`:""),9000)}
+  catch(e){toast(e.message,6000)}b.disabled=false;b.textContent="▶ Xử lý _ZALO_TAM ngay"};
 
 showTab(LS.get("qh_tab")||"sodo");
 if(CFG.url&&CFG.key) load(); else { $("meta").textContent="Chưa kết nối"; openCfg(); }

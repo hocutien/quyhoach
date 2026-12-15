@@ -34,3 +34,17 @@ Khi Claude không tự chuyển được file (kết nối Drive của Claude ch
 Thao tác: `move` (chuyển + đổi tên, tạo thư mục nếu thiếu, đánh lại STT theo ngày), `ren` (đổi tên file/thư mục), `copy`, `trash`,
 `duan` (thêm/sửa dòng SD_DUAN), `quanhe` (thêm dòng SD_QUANHE nếu chưa có). Chạy xong file đổi tên thành `da-chay … .json`,
 kết quả/lỗi từng thao tác ghi ngay trong file.
+
+## Zalo tự động (`apps-script/Zalo.gs`, không cần Claude)
+
+Tạo thêm tệp kịch bản `Zalo` trong dự án Apps Script, dán `Zalo.gs`, chạy hàm `caiDatZalo` một lần.
+
+- Mỗi giờ script quét `_ZALO_TAM` (bỏ qua file vừa tải < 10 phút):
+  1. Trùng MD5 với file đã có trong kho → thùng rác.
+  2. File nén, file khớp từ khóa "KHÔNG LIÊN QUAN" → `_ZALO_TAM/_KHONG LIEN QUAN QH (lay ve)`.
+  3. OCR trang đầu bằng Google Drive → số hiệu, ngày ban hành, cơ quan, trích yếu, nhãn. Khớp đúng 1 dự án
+     (theo tab `SD_TUKHOA`, xét trên tên file + trích yếu) → xếp thẳng, đánh STT.
+  4. Còn mơ hồ → `_TIN MOI/Chờ duyệt` + Gemini đề xuất → duyệt trên trang.
+  5. Bộ bản vẽ QHC xã → tìm tên xã bằng tìm kiếm toàn văn Drive (không ra thì hỏi Gemini) → `6. QH CHUNG XÃ/Xã …/năm/Hồ sơ … (Zalo dd.mm.yyyy)`.
+- Nhật ký: tab `ZALO_NHAT_KY`. Bản tin 8h45: `_TIN MOI/dd.mm.yyyy - Bản tin Zalo` + thẻ "Zalo mới" ở mục Tải lên & duyệt.
+- Kế hoạch xếp có thêm thao tác `{op:"trungThi", id, voiId, neuKhac:{toId, sub, ten}}`.
