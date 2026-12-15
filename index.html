@@ -186,7 +186,8 @@ dialog input{width:100%}
 <script>
 /* ---------- Cấu hình & gọi API ---------- */
 const LS={get(k){try{return localStorage.getItem(k)||""}catch(e){return ""}},set(k,v){try{localStorage.setItem(k,v)}catch(e){}}};
-let CFG={url:LS.get("qh_url"),key:LS.get("qh_key")};
+const URL_MAC_DINH="https://script.google.com/macros/s/AKfycbyQqSQxS2ELYw-R7rq4-Bu_gyP2CU4RSkKO_GlpRfUFyiwyTujMcVKBm_EmMV1cSzAb/exec";
+let CFG={url:LS.get("qh_url")||URL_MAC_DINH,key:LS.get("qh_key")};
 const $=id=>document.getElementById(id);
 function toast(msg,ms=2600){const t=document.createElement("div");t.className="toast";t.textContent=msg;document.body.appendChild(t);setTimeout(()=>t.remove(),ms)}
 async function api(a,data={}){
@@ -196,7 +197,7 @@ async function api(a,data={}){
   if(!j.ok) throw new Error(j.err||"Lỗi");
   return j;
 }
-function openCfg(){ $("c-url").value=CFG.url; $("c-key").value=CFG.key; $("dlg").showModal(); }
+function openCfg(){ $("c-url").value=CFG.url||URL_MAC_DINH; $("c-key").value=CFG.key; $("dlg").showModal(); setTimeout(()=>$("c-key").focus(),50); }
 $("b-cfg").onclick=openCfg;
 $("cfgform").addEventListener("submit",e=>{
   if(e.submitter&&e.submitter.value!=="ok") return;
