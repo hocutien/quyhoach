@@ -26,6 +26,8 @@ const TAB_ZLOG = 'ZALO_NHAT_KY';
 const HDR_ZLOG = ['Thời gian', 'Tên gốc', 'Kết quả', 'Đích / tên mới', 'Ghi chú', 'fileId', 'Link'];
 const ZALO_CHO_PHUT = 10;          // file mới tải < 10 phút thì để lượt sau (đồng bộ có thể đang dở)
 const ZALO_OCR_MAX = 10 * 1024 * 1024;
+const ZALO_GEMINI_MAX = 20 * 1024 * 1024;   // file lớn hơn: không gửi Gemini (dễ quá 6 phút)
+const ZALO_FILE_LON = '_FILE LON (xep tay)';
 
 const SEED_TUKHOA = [
   ['nhiệm vụ quy hoạch.*Ngũ Lạc|phân khu.*Khu công nghiệp Ngũ Lạc|QHPK.*Ngũ Lạc|NVQH.*NGU LAC', 'DỰ ÁN', '3. KKT ĐỊNH AN/2. KCN Ngũ Lạc/QH phân khu KCN Ngũ Lạc (điều chỉnh tổng thể)', 'Ưu tiên', 'Lập - Công bố QH', ''],
@@ -121,7 +123,7 @@ function soNhatKy_(ss) {
 function xuLyZaloTuDong() {
   const lock = LockService.getScriptLock();
   if (!lock.tryLock(5000)) return;
-  try { xuLyZalo_(270000); } finally { lock.releaseLock(); }
+  try { xuLyZalo_(200000); } finally { lock.releaseLock(); }
 }
 
 /* ---------- Xử lý chính ---------- */
@@ -139,10 +141,13 @@ function xuLyZalo_(maxMs) {
   }
   const kq = { tong: files.length, trung: 0, klq: 0, xep: 0, cho: 0, bo: 0, chuaRo: 0, conLai: 0 };
   if (!files.length) return kq;
-  files.sort((a, b) => a.getDateCreated() - b.getDateCreated());
+  files.sort((a, b) => a.getSize() - b.getSize());
 
-  const log = [];
-  const ghi = (f, ketQua, dich, ghiChu) => log.push([new Date(), f.getName(), ketQua, dich || '', ghiChu || '', f.getId(), f.getUrl()]);
+  const shLog = soNhatKy_(ss);
+  const ghi = (f, ketQua, dich, ghiChu) => { // ghi ngay để lượt chạy bị ngắt giữa chừng vẫn còn nhật ký
+    try { shLog.appendRow([new Date(), f.getName(), ketQua, dich || '', ghiChu || '', f.getId(), f.getUrl()]); SpreadsheetApp.flush(); } catch (x) {}
+  };
+  const trungKho = []; // {t, path} file trùng kho → dùng đoán dự án cho bộ hồ sơ cùng lần tải
   const md5Kho = chiMucMd5_();
   const tuKhoa = docTuKhoa_(ss);
   const payload = buildPayload_(), byId = {};
@@ -155,6 +160,7 @@ function xuLyZalo_(maxMs) {
     try {
       const md5 = md5Cua_(f.getId());
       if (md5 && md5Kho[md5] && md5Kho[md5].id !== f.getId()) {
+        if (md5Kho[md5].path !== '_ZALO_TAM') trungKho.push({ t: f.getDateCreated().getTime(), path: md5Kho[md5].path });
         f.setTrashed(true); kq.trung++;
         ghi(f, 'Trùng – thùng rác', md5Kho[md5].path, 'Đã có: ' + md5Kho[md5].name); continue;
       }
@@ -164,13 +170,14 @@ function xuLyZalo_(maxMs) {
         f.moveTo(thuMucCon_(zalo, ZALO_KLQ)); kq.klq++; ghi(f, 'Không liên quan', ZALO_KLQ, 'File nén (sổ mục kê) – không lưu kho'); continue;
       }
       const mime = f.getMimeType();
-      const chu = (f.getSize() <= ZALO_OCR_MAX && /pdf|image|word|google-apps\.document|text\//i.test(mime) && !/sheet|presentation/i.test(mime)) ? docChuDau_(f) : '';
+      const ocr = { loi: '' };
+      const chu = (f.getSize() <= ZALO_OCR_MAX && /pdf|image|word|google-apps\.document|text\//i.test(mime) && !/sheet|presentation/i.test(mime)) ? docChuDau_(f, ocr) : '';
       const vb = phanTichVB_(chu);
       const khopTy = khopTuKhoa_(ten + '\n' + vb.tyDay, tuKhoa, byId);
       const khop = khopTy.duAn ? khopTy : khopTuKhoa_(ten + '\n' + chu.slice(0, 3000), tuKhoa, byId);
       if (!khopTy.duAn && khop.duAn) khop.moHo = true; // chỉ thấy trong thân văn bản → để Gemini xem
-      if (khop.klq && !khop.duAn) {
-        f.moveTo(thuMucCon_(zalo, ZALO_KLQ)); kq.klq++; ghi(f, 'Không liên quan', ZALO_KLQ, 'Khớp từ khóa: ' + khop.klq); continue;
+      if (khopTy.klq && !khop.duAn) {
+        f.moveTo(thuMucCon_(zalo, ZALO_KLQ)); kq.klq++; ghi(f, 'Không liên quan', ZALO_KLQ, 'Khớp từ khóa: ' + khopTy.klq); continue;
       }
       if (laBanVe_(ten, vb)) { banVe.push({ f, chu }); continue; }
       if (vb.so && vb.ngay && khop.duAn && !khop.moHo) {
@@ -183,8 +190,13 @@ function xuLyZalo_(maxMs) {
         ghi(f, 'Xếp thẳng', khop.duAn + '/' + vb.ngay.slice(6) + '/' + f.getName(), 'Từ khóa: ' + khop.tu); continue;
       }
       // Mơ hồ → Gemini đề xuất, chờ duyệt
+      if (f.getSize() > ZALO_GEMINI_MAX) {
+        f.moveTo(thuMucCon_(zalo, ZALO_FILE_LON)); kq.chuaRo++;
+        ghi(f, 'File lớn – xếp tay', ZALO_FILE_LON, 'Trên ' + (ZALO_GEMINI_MAX >> 20) + ' MB, không gửi Gemini' + (khop.duAn ? ' – gợi ý: ' + khop.ds.join(', ') : '')); continue;
+      }
+      if (Date.now() - t0 > maxMs - 60000) { kq.conLai++; continue; } // để lượt sau, tránh bị ngắt
       f.moveTo(getPath_(INBOX_PATH, true));
-      let ghiChu = !vb.so ? 'Chưa đọc được số hiệu' : !vb.ngay ? 'Chưa đọc được ngày' : !khop.duAn ? 'Không khớp từ khóa dự án' : !khopTy.duAn ? 'Dự án chỉ thấy trong thân văn bản (' + khop.ds.join(', ') + ')' : 'Khớp nhiều dự án: ' + khop.ds.join(', ');
+      let ghiChu = (ocr.loi ? 'OCR lỗi ' + ocr.loi + '; ' : '') + (!vb.so ? 'Chưa đọc được số hiệu' : !vb.ngay ? 'Chưa đọc được ngày' : !khop.duAn ? 'Không khớp từ khóa dự án' : !khopTy.duAn ? 'Dự án chỉ thấy trong thân văn bản (' + khop.ds.join(', ') + ')' : 'Khớp nhiều dự án: ' + khop.ds.join(', '));
       try { const r = phanLoai_(f.getId(), null, 'Zalo (tự động)'); ghiChu += ' → Gemini: ' + r.thuMuc; } catch (x) { ghiChu += ' → Gemini lỗi: ' + String(x.message || x).slice(0, 80); }
       kq.cho++; ghi(f, 'Chờ duyệt', INBOX_PATH, ghiChu);
     } catch (x) {
@@ -193,14 +205,10 @@ function xuLyZalo_(maxMs) {
   }
 
   if (banVe.length && Date.now() - t0 < maxMs) {
-    const r = xepBoHoSo_(banVe, zalo, t0, maxMs, ghi);
+    const r = xepBoHoSo_(banVe, zalo, t0, maxMs, ghi, trungKho);
     kq.bo += r.bo; kq.chuaRo += r.chuaRo; Object.assign(thayDoi, r.thayDoi);
   }
 
-  if (log.length) {
-    const sh = soNhatKy_(ss);
-    sh.getRange(sh.getLastRow() + 1, 1, log.length, HDR_ZLOG.length).setValues(log);
-  }
   try { if (Object.keys(thayDoi).length) vaCache_(Object.keys(thayDoi)); } catch (x) {}
   PropertiesService.getScriptProperties().setProperty('ZALO_LUC', Utilities.formatDate(new Date(), 'Asia/Ho_Chi_Minh', 'dd.MM.yyyy HH:mm'));
   return kq;
@@ -212,8 +220,25 @@ function laBanVe_(ten, vb) {
   return /^(\d{1,2}[.\-_ ]|QH\d{1,2}[._ \-])|layout\d*\.|-model\.|bando|ban ?do|sodo|so ?do|ban ?ve|banve|thuy[eế]t ?minh|^tm[ _]|quy ?dinh ?quan ?ly|ph[uụ] ?l[uụ]c|^qhc[ _]/i.test(ten);
 }
 
-function xepBoHoSo_(ds, zalo, t0, maxMs, ghi) {
+function xepBoHoSo_(ds, zalo, t0, maxMs, ghi, trungKho) {
   const r = { bo: 0, chuaRo: 0, thayDoi: {} };
+  const homNay0 = Utilities.formatDate(new Date(), 'Asia/Ho_Chi_Minh', 'dd.MM.yyyy');
+  // (a) Cùng lần tải có file trùng kho → cả bộ thuộc dự án đó
+  const duAnCua = t => {
+    const ps = (trungKho || []).filter(d => Math.abs(d.t - t) <= 20 * 60000).map(d => d.path.split(/\/20\d{2}(?:\/|$)/)[0]);
+    const u = ps.filter((p, i) => ps.indexOf(p) === i);
+    return u.length === 1 && u[0].indexOf('_ZALO_TAM') !== 0 ? u[0] : '';
+  };
+  const conBo = [];
+  ds.forEach(x => {
+    const da = duAnCua(x.f.getDateCreated().getTime());
+    if (!da) { conBo.push(x); return; }
+    const d = getPath_(da + '/' + homNay0.slice(6) + '/xx.xx.' + homNay0.slice(6) + ' [Tham khảo - Dự thảo] Hồ sơ bổ sung (Zalo ' + homNay0 + ')', true);
+    x.f.moveTo(d); r.bo++; r.thayDoi[da + '/' + homNay0.slice(6)] = 1;
+    ghi(x.f, 'Bộ hồ sơ QHC xã', da + '/' + homNay0.slice(6) + '/' + d.getName(), 'Theo dự án của file trùng cùng lần tải');
+  });
+  ds = conBo;
+  if (!ds.length) return r;
   const goc = getPath_(QHC_XA_PATH, true);
   const xaThuMuc = {};
   const itx = goc.getFolders();
@@ -244,6 +269,17 @@ function xepBoHoSo_(ds, zalo, t0, maxMs, ghi) {
     let ai = {};
     try { ai = hoiXaGemini_(mau.f); } catch (x) { gan[mau.f.getId()] = null; continue; }
     const ten = String(ai.xa || '').replace(/^xã\s+/i, '').trim();
+    if (ai.la_qhc_xa === false) { // không phải QHC xã → tìm dự án theo tên đồ án
+      const k = khopTuKhoa_(String(ai.ten_qh || ''), docTuKhoa_(SpreadsheetApp.openById(SHEET_ID)), {});
+      const nhom = conLai();
+      nhom.forEach(x => { gan[x.f.getId()] = null; });
+      if (k.duAn && !k.moHo) {
+        const d = getPath_(k.duAn + '/' + homNay0.slice(6) + '/xx.xx.' + homNay0.slice(6) + ' [Tham khảo - Dự thảo] ' + sach_(String(ai.ten_qh).slice(0, 120)) + ' (Zalo ' + homNay0 + ')', true);
+        nhom.forEach(x => { x.f.moveTo(d); r.bo++; ghi(x.f, 'Bộ hồ sơ QHC xã', k.duAn + '/' + d.getName(), 'Gemini: ' + String(ai.ten_qh).slice(0, 80)); x.daXep = true; });
+        r.thayDoi[k.duAn + '/' + homNay0.slice(6)] = 1;
+      }
+      break;
+    }
     if (!ten) { gan[mau.f.getId()] = null; continue; }
     const key = ten.toLowerCase();
     if (!xaThuMuc[key]) {
@@ -257,6 +293,7 @@ function xepBoHoSo_(ds, zalo, t0, maxMs, ghi) {
   const homNay = Utilities.formatDate(new Date(), 'Asia/Ho_Chi_Minh', 'dd.MM.yyyy');
   const nam = homNay.slice(6), hoSo = {};
   ds.forEach(x => {
+    if (x.daXep) return;
     const key = gan[x.f.getId()];
     if (!key) {
       x.f.moveTo(thuMucCon_(zalo, ZALO_CHUA_RO)); r.chuaRo++;
@@ -290,7 +327,9 @@ function hoiXaGemini_(file) {
     : { file_data: { mime_type: file.getMimeType(), file_uri: taiLenGemini_(blob, key) } };
   const prompt = 'Đây là 1 file trong bộ hồ sơ quy hoạch chung xã/phường (tỉnh Vĩnh Long, khu vực Trà Vinh cũ). ' +
     'Đọc khung tên/trang bìa, trả JSON: {"xa": tên xã/phường được lập quy hoạch (chỉ tên, vd "Long Hữu"), ' +
-    '"xa_cu": các xã cũ sáp nhập + huyện cũ nếu văn bản ghi (vd "Ninh Thới + Phong Phú + Phong Thạnh, Cầu Kè cũ"), hoặc ""}. Không đoán.';
+    '"xa_cu": các xã cũ sáp nhập + huyện cũ nếu văn bản ghi (vd "Ninh Thới + Phong Phú + Phong Thạnh, Cầu Kè cũ"), hoặc "", ' +
+    '"la_qhc_xa": true nếu đây là đồ án QUY HOẠCH CHUNG XÃ, false nếu là đồ án khác (QH chi tiết/phân khu khu công nghiệp, dự án giao thông…), ' +
+    '"ten_qh": tên đồ án/dự án đúng như khung tên (vd "Điều chỉnh tổng thể QHCT Khu công nghiệp Long Đức")}. Không đoán.';
   const body = { contents: [{ role: 'user', parts: [part, { text: prompt }] }], generationConfig: { responseMimeType: 'application/json', temperature: 0 } };
   const url = 'https://generativelanguage.googleapis.com/v1beta/models/' + model + ':generateContent?key=' + key;
   let res = UrlFetchApp.fetch(url, { method: 'post', contentType: 'application/json', payload: JSON.stringify(body), muteHttpExceptions: true });
@@ -304,8 +343,25 @@ function hoiXaGemini_(file) {
 }
 
 /* ---------- Đọc chữ & phân tích văn bản ---------- */
-function docChuDau_(f) {
-  try { return String(layChu_(f) || '').normalize('NFC').slice(0, 8000); } catch (x) { return ''; }
+function docChuDau_(f, ocr) {
+  ocr = ocr || {};
+  try {
+    if (f.getMimeType() === 'application/vnd.google-apps.document') return DocumentApp.openById(f.getId()).getBody().getText().normalize('NFC').slice(0, 8000);
+    const tok = ScriptApp.getOAuthToken();
+    const c = UrlFetchApp.fetch('https://www.googleapis.com/drive/v3/files/' + f.getId() + '/copy?ocrLanguage=vi', {
+      method: 'post', contentType: 'application/json', headers: { Authorization: 'Bearer ' + tok }, muteHttpExceptions: true,
+      payload: JSON.stringify({ name: 'tmp-ocr-' + Date.now(), mimeType: 'application/vnd.google-apps.document' })
+    });
+    if (c.getResponseCode() !== 200) { ocr.loi = c.getResponseCode() + ' ' + c.getContentText().slice(0, 120).replace(/\s+/g, ' '); return ''; }
+    const id = JSON.parse(c.getContentText()).id;
+    try {
+      const t = UrlFetchApp.fetch('https://www.googleapis.com/drive/v3/files/' + id + '/export?mimeType=text/plain', { headers: { Authorization: 'Bearer ' + tok }, muteHttpExceptions: true });
+      if (t.getResponseCode() !== 200) { ocr.loi = 'export ' + t.getResponseCode(); return ''; }
+      const s = t.getContentText().normalize('NFC');
+      if (!s.trim()) ocr.loi = 'OCR rỗng';
+      return s.slice(0, 8000);
+    } finally { try { DriveApp.getFileById(id).setTrashed(true); } catch (x) {} }
+  } catch (x) { ocr.loi = String(x.message || x).slice(0, 120); return ''; }
 }
 
 function phanTichVB_(chu) {
@@ -485,8 +541,9 @@ function banTinZalo() {
   body.appendParagraph('File mới trong _ZALO_TAM từ ' + Utilities.formatDate(new Date(tu), 'Asia/Ho_Chi_Minh', 'dd.MM.yyyy HH:mm') +
     ' – script tự xử lý (không dùng Claude). Trang duyệt: https://hocutien.github.io/quyhoach/');
   const nhom = [['Chờ duyệt', 'Chờ anh duyệt (Gemini đã đề xuất tên, thư mục) – mở thẻ "Tải lên & duyệt"'],
-    ['Xếp thẳng', 'Đã xếp thẳng vào kho'], ['Bộ hồ sơ QHC xã', 'Bộ hồ sơ bản vẽ QHC xã'],
+    ['Xếp thẳng', 'Đã xếp thẳng vào kho'], ['Bộ hồ sơ QHC xã', 'Bộ hồ sơ (bản vẽ, thuyết minh)'],
     ['Bộ hồ sơ chưa rõ xã', 'Bộ hồ sơ chưa rõ xã – nằm ở _ZALO_TAM/' + ZALO_CHUA_RO],
+    ['File lớn – xếp tay', 'File lớn (trên 20 MB) – nằm ở _ZALO_TAM/' + ZALO_FILE_LON],
     ['Không liên quan', 'Không liên quan quy hoạch – để ở _ZALO_TAM/' + ZALO_KLQ + ' cho anh lấy về'],
     ['Trùng – thùng rác', 'Trùng với file đã có – đã bỏ vào thùng rác (khôi phục được 30 ngày)'], ['Lỗi', 'Lỗi']];
   nhom.forEach(([k, tieuDe]) => {
@@ -527,4 +584,4 @@ function hoaChuDau_(s) { return String(s).toLowerCase().trim().replace(/(^|\s)(\
 
 /** Chạy tay trong trình chỉnh sửa (không cần trang web). */
 function chayKeHoachNgay() { Logger.log(JSON.stringify(chayKeHoach_(), null, 1)); }
-function xuLyZaloNgay() { Logger.log(JSON.stringify(xuLyZalo_(270000))); }
+function xuLyZaloNgay() { Logger.log(JSON.stringify(xuLyZalo_(200000))); }

@@ -466,7 +466,7 @@ $("b-kh").onclick=async()=>{const b=$("b-kh");b.disabled=true;b.textContent="Đa
     await load();toast(t||"Không có kế hoạch nào",9000)}catch(e){toast(e.message,6000)}b.disabled=false;drawKeHoach()};
 
 /* ---------- Zalo mới (script tự xử lý _ZALO_TAM, không dùng Claude) ---------- */
-const ZL_KQ=["Xếp thẳng","Chờ duyệt","Bộ hồ sơ QHC xã","Bộ hồ sơ chưa rõ xã","Không liên quan","Trùng – thùng rác","Lỗi"];
+const ZL_KQ=["Xếp thẳng","Chờ duyệt","Bộ hồ sơ QHC xã","Bộ hồ sơ chưa rõ xã","File lớn – xếp tay","Không liên quan","Trùng – thùng rác","Lỗi"];
 function drawZalo(){const z=DATA&&DATA.zalo;if(!z){$("zl-meta").textContent="(chưa cài caiDatZalo)";return}
   $("zl-meta").innerHTML=`· 3 ngày qua · lần chạy cuối ${esc(z.luc||"chưa chạy")} · còn ${z.conTrongZalo} file trong _ZALO_TAM`+(z.banTin&&z.banTin.url?` · <a href="${z.banTin.url}" target="_blank" rel="noopener">${esc(z.banTin.ten)}</a>`:"");
   $("zl-stats").innerHTML=ZL_KQ.filter(k=>z.dem[k]).map(k=>`<span>${esc(k)} <b>${z.dem[k]}</b></span>`).join("")||'<span class="hint">Chưa có file Zalo mới.</span>';
