@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <title>Sơ đồ Văn bản Quy hoạch</title>
+  <style>
+    body { font-family: Arial, sans-serif; margin: 20px; background: #f8f9fa; }
+    h2 { color: #1c7ed6; }
+    ul { list-style-type: none; padding-left: 20px; }
+    li { margin: 5px 0; position: relative;}
+    li::before { content: "• "; color: #1c7ed6; font-weight: bold; }
+    .folder { font-weight: bold; color: #2b8a3e; }
+    .file { color: #495057; text-decoration: none; }
+    .file:hover { text-decoration: underline; color: #1c7ed6; }
+    .badge { font-size: 11px; background: #e9ecef; padding: 2px 6px; border-radius: 4px; margin-left: 5px; color: #868e96; }
+    .copy { background: #fff4e6; color: #fd7e14; }
+  </style>
+</head>
+<body>
+  <h2>▶ SƠ ĐỒ CÂY THƯ MỤC QUY HOẠCH</h2>
+  <div id="tree">Đang dựng sơ đồ...</div>
+  <script>
+    google.script.run.withSuccessHandler(function(jsonStr) {
+      const data = JSON.parse(jsonStr);
+      function render(node) {
+        if (!node) return '';
+        let html = '<li>';
+        if (node.type === 'folder') {
+          html += '<span class="folder">📁 ' + node.name + '</span> <span class="badge">' + node.n + ' file</span>';
+          if (node.children && node.children.length > 0) {
+            html += '<ul>' + node.children.map(render).join('') + '</ul>';
+          }
+        } else {
+          let cClass = node.copy ? 'badge copy' : 'badge';
+          let cText = node.copy ? 'Bản sao' : (node.tag ? node.tag : 'File');
+          html += '📄 <a class="file" href="' + node.url + '" target="_blank">' + node.name + '</a><span class="' + cClass + '">' + cText + '</span>';
+        }
+        html += '</li>';
+        return html;
+      }
+      document.getElementById('tree').innerHTML = '<ul>' + render(data) + '</ul>';
+    }).getTreeJson();
+  </script>
+</body>
+</html>
