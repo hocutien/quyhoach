@@ -123,7 +123,22 @@ function soNhatKy_(ss) {
 function xuLyZaloTuDong() {
   const lock = LockService.getScriptLock();
   if (!lock.tryLock(5000)) return;
-  try { xuLyZalo_(200000); } finally { lock.releaseLock(); }
+  const t0 = Date.now();
+  try { xuLyZalo_(200000); thuLaiGemini_(t0 + 200000); } finally { lock.releaseLock(); }
+}
+
+/** Dòng chờ duyệt mà Gemini lỗi quá tải (429/5xx): tự phân loại lại, tối đa 3 file mỗi giờ. */
+function thuLaiGemini_(hetGio) {
+  const sh = SpreadsheetApp.openById(SHEET_ID).getSheetByName(TAB_QUEUE);
+  if (!sh || sh.getLastRow() < 2) return 0;
+  const v = sh.getRange(2, 1, sh.getLastRow() - 1, 9).getValues();
+  let n = 0;
+  for (let i = 0; i < v.length && n < 3 && Date.now() < hetGio; i++) {
+    if (String(v[i][5]).trim() !== 'Chờ duyệt' || !/Gemini lỗi (429|5\d\d)/.test(String(v[i][7]))) continue;
+    n++;
+    try { phanLoai_(String(v[i][8]), i + 2, null); } catch (x) { Logger.log('Thử lại Gemini, dòng ' + (i + 2) + ': ' + x); }
+  }
+  return n;
 }
 
 /* ---------- Xử lý chính ---------- */
