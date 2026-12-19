@@ -30,20 +30,20 @@ const ZALO_GEMINI_MAX = 20 * 1024 * 1024;   // file lớn hơn: không gửi Gem
 const ZALO_FILE_LON = '_FILE LON (xep tay)';
 
 const SEED_TUKHOA = [
-  ['nhiệm vụ quy hoạch.*Ngũ Lạc|phân khu.*Khu công nghiệp Ngũ Lạc|QHPK.*Ngũ Lạc|NVQH.*NGU LAC', 'DỰ ÁN', '3. KKT ĐỊNH AN/2. KCN Ngũ Lạc/QH phân khu KCN Ngũ Lạc (điều chỉnh tổng thể)', 'Ưu tiên', 'Lập - Công bố QH', ''],
+  ['nhiệm vụ quy hoạch.*Ngũ Lạc|phân khu.*Khu công nghiệp Ngũ Lạc|QHPK.*Ngũ Lạc|NVQH.*NGU LAC', 'DỰ ÁN', '3. KKT ĐỊNH AN/2. KCN Ngũ Lạc/QHPK KCN Ngũ Lạc (điều chỉnh)', 'Ưu tiên', 'Lập - Công bố QH', ''],
   ['bồi thường.*Khu công nghiệp Ngũ Lạc|giải phóng mặt bằng.*Khu công nghiệp Ngũ Lạc|GPMB KCN Ngũ Lạc|BỒI THƯỜNG KCN', 'DỰ ÁN', 'gpmbnl', 'Ưu tiên', 'GPMB', ''],
   ['ĐT914|ĐT 914|Tỉnh lộ 914|đường tỉnh 914|đường vào Khu công nghiệp Ngũ Lạc|Đường vào KCN Ngũ Lạc', 'DỰ ÁN', 'dt914', 'Ưu tiên', '', ''],
   ['một số dự án trọng điểm|các dự án trọng điểm|dự án trọng điểm:|các công trình trọng điểm', 'DỰ ÁN', 'datd', 'Ưu tiên', '', 'Báo cáo chung nhiều dự án'],
-  ['Cổ Chiên 2', 'DỰ ÁN', '2. TỈNH/Dự án trọng điểm - đầu tư công/Cầu Cổ Chiên 2', 'Ưu tiên', '', ''],
+  ['Cổ Chiên 2', 'DỰ ÁN', '2. TỈNH/Dự án trọng điểm/Cầu Cổ Chiên 2', 'Ưu tiên', '', ''],
   ['QL54 - ĐH38|ĐH38|đường huyện 38', 'DỰ ÁN', 'ql54dh38', 'Ưu tiên', '', ''],
   ['CT\\.33|CT33|cao tốc Vĩnh Long - Cần Thơ|Hồ Chí Minh - Vĩnh Long - Cần Thơ - Cà Mau', 'DỰ ÁN', 'ct33', 'Cụ thể', '', ''],
   ['CT\\.36|CT36|Hồng Ngự - Trà Vinh|An Hữu - Trà Vinh', 'DỰ ÁN', 'ct36', 'Cụ thể', '', ''],
   ['QL60|Quốc lộ 60|Cổ Chiên - Đại Ngãi', 'DỰ ÁN', 'ql60', 'Cụ thể', '', ''],
-  ['QL54|Quốc lộ 54', 'DỰ ÁN', '1. QUỐC GIA - NGÀNH/QL54 cải tạo nâng cấp (đoạn qua tỉnh Vĩnh Long)', 'Cụ thể', '', ''],
-  ['Green iP|Green i-Park|hạ tầng Khu công nghiệp Ngũ Lạc', 'DỰ ÁN', '3. KKT ĐỊNH AN/2. KCN Ngũ Lạc/Dự án đầu tư hạ tầng KCN Ngũ Lạc (Green iP-2)', 'Cụ thể', '', ''],
+  ['QL54|Quốc lộ 54', 'DỰ ÁN', '1. QUỐC GIA - NGÀNH/QL54 cải tạo nâng cấp', 'Cụ thể', '', ''],
+  ['Green iP|Green i-Park|hạ tầng Khu công nghiệp Ngũ Lạc', 'DỰ ÁN', '3. KKT ĐỊNH AN/2. KCN Ngũ Lạc/Hạ tầng KCN Ngũ Lạc (Green iP-2)', 'Cụ thể', '', ''],
   ['D3A|vành đai phía tây sông Long Toàn', 'DỰ ÁN', 'd3a', 'Cụ thể', '', ''],
   ['D1B', 'DỰ ÁN', 'd1b', 'Cụ thể', '', ''],
-  ['Tuyến đường số 03|tuyến đường số 3|cầu Long Toàn - sông Giồng Ổi', 'DỰ ÁN', '3. KKT ĐỊNH AN/1. Đô thị Duyên Hải/7. Tuyến đường số 03 (cầu Long Toàn - sông Giồng Ổi)', 'Cụ thể', '', ''],
+  ['Tuyến đường số 03|tuyến đường số 3|cầu Long Toàn - sông Giồng Ổi', 'DỰ ÁN', '3. KKT ĐỊNH AN/1. Đô thị Duyên Hải/7. Tuyến đường số 03', 'Cụ thể', '', ''],
   ['kè chống sạt lở.*Trường Long Hòa|kè.*Trường Long Hòa', 'DỰ ÁN', 'ke', 'Cụ thể', '', ''],
   ['hành lang ven biển', 'DỰ ÁN', 'hlvb', 'Cụ thể', '', ''],
   ['đường bộ ven biển|Hàm Luông 2', 'DỰ ÁN', 'venbien', 'Cụ thể', '', ''],
@@ -55,7 +55,7 @@ const SEED_TUKHOA = [
   ['Đường D6', 'DỰ ÁN', '4. ĐÔ THỊ NGOÀI KKT/TP Trà Vinh/Đường D6 mở rộng TP Trà Vinh', 'Cụ thể', '', ''],
   ['Vũ Đình Liệu', 'DỰ ÁN', '4. ĐÔ THỊ NGOÀI KKT/TP Trà Vinh/Đường Vũ Đình Liệu (đoạn còn lại)', 'Cụ thể', '', ''],
   ['Trương Văn Kỉnh', 'DỰ ÁN', '4. ĐÔ THỊ NGOÀI KKT/TP Trà Vinh/Đường Trương Văn Kỉnh (P. Long Đức)', 'Cụ thể', '', ''],
-  ['KCN Long Đức|Khu công nghiệp Long Đức', 'DỰ ÁN', '4. ĐÔ THỊ NGOÀI KKT/TP Trà Vinh/KCN Long Đức (điều chỉnh tổng thể QHCT)', 'Cụ thể', '', ''],
+  ['KCN Long Đức|Khu công nghiệp Long Đức', 'DỰ ÁN', '4. ĐÔ THỊ NGOÀI KKT/TP Trà Vinh/KCN Long Đức (điều chỉnh QHCT)', 'Cụ thể', '', ''],
   ['Tây Nam phường 7|KĐT Tây Nam', 'DỰ ÁN', 'tnp7', 'Cụ thể', '', ''],
   ['Pali', 'DỰ ÁN', 'pali', 'Cụ thể', '', ''],
   ['Khu dân cư Tuyến số 1|KDC Tuyến số 1', 'DỰ ÁN', 'kdct1', 'Cụ thể', '', ''],
@@ -64,14 +64,14 @@ const SEED_TUKHOA = [
   ['Cầu Quan', 'DỰ ÁN', 'kccq', 'Cụ thể', '', ''],
   ['hệ số điều chỉnh giá đất|bảng giá đất|giá đất cụ thể', 'DỰ ÁN', 'giadat', 'Cụ thể', '', ''],
   ['tách thửa|hợp thửa|hạn mức giao đất', 'DỰ ÁN', 'csdd', 'Cụ thể', '', ''],
-  ['phát triển Khu công nghiệp tỉnh|Đề án phát triển khu công nghiệp', 'DỰ ÁN', '2. TỈNH/Đề án phát triển khu công nghiệp 2025-2030', 'Cụ thể', '', ''],
+  ['phát triển Khu công nghiệp tỉnh|Đề án phát triển khu công nghiệp', 'DỰ ÁN', '2. TỈNH/Đề án khu công nghiệp 2025-2030', 'Cụ thể', '', ''],
   ['cụm công nghiệp', 'DỰ ÁN', 'ccn', 'Cụ thể', '', ''],
-  ['Chương trình phát triển đô thị', 'DỰ ÁN', '2. TỈNH/Chương trình phát triển đô thị - lập QHC đô thị', 'Cụ thể', '', ''],
+  ['Chương trình phát triển đô thị', 'DỰ ÁN', '2. TỈNH/Chương trình phát triển đô thị', 'Cụ thể', '', ''],
   ['thành lập phường|sắp xếp đơn vị hành chính|địa giới hành chính', 'DỰ ÁN', 'dgh', 'Cụ thể', '', ''],
   ['giấy phép xây dựng có thời hạn', 'DỰ ÁN', '2. TỈNH/Quy định cấp GPXD có thời hạn', 'Cụ thể', '', ''],
   ['ấp Giồng Lớn', 'DỰ ÁN', '2. TỈNH/Cầu và đường GTNT ấp Giồng Lớn (Cầu Kè)', 'Cụ thể', '', ''],
   ['Nghị quyết 274|NQ 274|274/2025', 'DỰ ÁN', 'nq274', 'Cụ thể', '', ''],
-  ['điện gió Thăng Long', 'DỰ ÁN', '2. TỈNH/Dự án đầu tư ngoài ngân sách (tư nhân)/Nhà máy điện gió Thăng Long (Long Vĩnh)', 'Cụ thể', '', ''],
+  ['điện gió Thăng Long', 'DỰ ÁN', '2. TỈNH/Dự án ngoài ngân sách/Điện gió Thăng Long (Long Vĩnh)', 'Cụ thể', '', ''],
   ['cảng biển Trà Vinh', 'DỰ ÁN', 'cangtv', 'Cụ thể', '', ''],
   ['bến tổng hợp Định An|cảng Định An', 'DỰ ÁN', 'cangda', 'Cụ thể', '', ''],
   ['Đôn Xuân', 'DỰ ÁN', '3. KKT ĐỊNH AN/4. KCN Đôn Xuân - Đôn Châu', 'Cụ thể', '', ''],
@@ -79,7 +79,7 @@ const SEED_TUKHOA = [
   ['KCN Định An|Khu công nghiệp Định An', 'DỰ ÁN', '3. KKT ĐỊNH AN/7. KCN Định An (Đôn Châu)', 'Cụ thể', '', ''],
   ['cảng.*Long Toàn|dịch vụ cảng Long Toàn', 'DỰ ÁN', '3. KKT ĐỊNH AN/5. Khu cảng và dịch vụ cảng Long Toàn', 'Chung', '', ''],
   ['Long Vĩnh', 'DỰ ÁN', '3. KKT ĐỊNH AN/8. Khu dự trữ phát triển KCN Long Vĩnh', 'Chung', '', ''],
-  ['QL53|Quốc lộ 53', 'DỰ ÁN', '1. QUỐC GIA - NGÀNH/QL53 nâng cấp mở rộng (Duyên Hải - Tập Sơn)', 'Chung', '', ''],
+  ['QL53|Quốc lộ 53', 'DỰ ÁN', '1. QUỐC GIA - NGÀNH/QL53 nâng cấp mở rộng', 'Chung', '', ''],
   ['quy hoạch sử dụng đất|kế hoạch sử dụng đất', 'DỰ ÁN', 'sdd0', 'Chung', '', ''],
   ['quy hoạch tỉnh', 'DỰ ÁN', 'qhvl', 'Chung', '', ''],
   ['đầu tư công|dự án trọng điểm|giải ngân vốn', 'DỰ ÁN', 'datd', 'Chung', '', ''],
@@ -124,7 +124,10 @@ function xuLyZaloTuDong() {
   const lock = LockService.getScriptLock();
   if (!lock.tryLock(5000)) return;
   const t0 = Date.now();
-  try { xuLyZalo_(200000); thuLaiGemini_(t0 + 200000); } finally { lock.releaseLock(); }
+  try {
+    xuLyZalo_(200000); thuLaiGemini_(t0 + 200000);
+    if (Date.now() < t0 + 240000) try { capNhatLienDoi_(t0 + 270000); } catch (x) { Logger.log('Liên đới: ' + x); }
+  } finally { lock.releaseLock(); }
 }
 
 /** Dòng chờ duyệt mà Gemini lỗi quá tải (429/5xx): tự phân loại lại, tối đa 3 file mỗi giờ. */
@@ -289,7 +292,7 @@ function xepBoHoSo_(ds, zalo, t0, maxMs, ghi, trungKho) {
       const nhom = conLai();
       nhom.forEach(x => { gan[x.f.getId()] = null; });
       if (k.duAn && !k.moHo) {
-        const d = getPath_(k.duAn + '/' + homNay0.slice(6) + '/xx.xx.' + homNay0.slice(6) + ' [Tham khảo - Dự thảo] ' + sach_(String(ai.ten_qh).slice(0, 120)) + ' (Zalo ' + homNay0 + ')', true);
+        const d = getPath_(k.duAn + '/' + homNay0.slice(6) + '/xx.xx.' + homNay0.slice(6) + ' [Tham khảo - Dự thảo] ' + sach_(ai.ten_qh, 50) + ' (Zalo ' + homNay0 + ')', true);
         nhom.forEach(x => { x.f.moveTo(d); r.bo++; ghi(x.f, 'Bộ hồ sơ QHC xã', k.duAn + '/' + d.getName(), 'Gemini: ' + String(ai.ten_qh).slice(0, 80)); x.daXep = true; });
         r.thayDoi[k.duAn + '/' + homNay0.slice(6)] = 1;
       }
@@ -298,8 +301,8 @@ function xepBoHoSo_(ds, zalo, t0, maxMs, ghi, trungKho) {
     if (!ten) { gan[mau.f.getId()] = null; continue; }
     const key = ten.toLowerCase();
     if (!xaThuMuc[key]) {
-      const tenTM = 'Xã ' + ten + (ai.xa_cu ? ' (' + sach_(ai.xa_cu) + ')' : '');
-      xaThuMuc[key] = { ten, folder: goc.createFolder(tenTM), moi: true };
+      const tenTM = 'Xã ' + ten; // tên ngắn; các xã cũ ghi ở phần mô tả thư mục
+      xaThuMuc[key] = { ten, folder: goc.createFolder(tenTM).setDescription(ai.xa_cu ? 'Sáp nhập từ: ' + ai.xa_cu : ''), moi: true };
     }
     ganXa(key);
     if (gan[mau.f.getId()] === undefined) gan[mau.f.getId()] = key;
@@ -321,7 +324,7 @@ function xepBoHoSo_(ds, zalo, t0, maxMs, ghi, trungKho) {
       let d = null; const it = namTM.getFolders(); let dem = 0;
       while (it.hasNext()) { const c = it.next(); dem++; if (c.getName().indexOf(duoi) >= 0) d = c; }
       dem += namTM.getFiles().hasNext() ? 1 : 0;
-      if (!d) d = namTM.createFolder((dem + 1) + '. xx.xx.' + nam + ' [Tham khảo - Dự thảo] UBND xã ' + xa.ten + ' - Hồ sơ QHC xã ' + xa.ten + ' đến năm 2050 ' + duoi);
+      if (!d) d = namTM.createFolder((dem + 1) + '. xx.xx.' + nam + ' [Tham khảo - Dự thảo] Hồ sơ QHC ' + duoi);
       hoSo[key] = d;
       r.thayDoi[QHC_XA_PATH + '/' + xa.folder.getName() + '/' + nam] = 1;
     }

@@ -363,7 +363,17 @@ function phanLoai_(fileId, row, nguon) {
   return { row, ten, thuMuc, banSao: lienQuan.join(', '), ghiChu, ai: JSON.parse(aiJson), fileId: file.getId(), url: file.getUrl() };
 }
 
-function sach_(s) { return String(s).replace(/[\\\/:*?"<>|\r\n]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 180); }
+/** Tên file/thư mục: bỏ ký tự cấm, rút chữ quen thuộc và cắt còn ≤ 100 ký tự để đường dẫn trên máy ≤ 200 (Windows không mở được đường dẫn dài). */
+const NGAN_ = [[/đề xuất chủ trương đầu tư/gi, 'ĐXCTĐT'], [/chủ trương đầu tư/gi, 'CTĐT'], [/bồi thường,? hỗ trợ(?:,| và)? tái định cư/gi, 'BTHT-TĐC'], [/bồi thường,? hỗ trợ/gi, 'BTHT'], [/tái định cư/gi, 'TĐC'], [/giải phóng mặt bằng/gi, 'GPMB'], [/quy hoạch phân khu/gi, 'QHPK'], [/quy hoạch chi tiết/gi, 'QHCT'], [/quy hoạch chung/gi, 'QHC'], [/quy hoạch/gi, 'QH'], [/khu công nghiệp/gi, 'KCN'], [/khu kinh tế/gi, 'KKT'], [/kế hoạch sử dụng đất/gi, 'KHSDĐ'], [/quốc lộ /gi, 'QL'], [/đường tỉnh /gi, 'ĐT'], [/,? ?(?:trên )?(?:địa bàn )?tỉnh Vĩnh Long/gi, ''], [/(?:đầu tư )?xây dựng công trình/gi, 'công trình']];
+function sach_(s, dai) {
+  s = String(s).replace(/[\\\/:*?"<>|\r\n]+/g, ' ').replace(/\s+/g, ' ').trim(); dai = dai || 100;
+  if (s.length <= dai) return s;
+  const g = (s.match(/\s*\(gốc tại\s+.+\)$/) || [''])[0];
+  let t = s.slice(0, s.length - g.length);
+  NGAN_.forEach(x => { t = t.replace(x[0], x[1]); });
+  if (t.length + g.length > dai) t = t.slice(0, dai - g.length + 1).replace(/\s+\S*$/, '').replace(/\s*\([^)]*$/, '').replace(/[\s,;:.\-–]+$/, '');
+  return (t + g).replace(/\s+/g, ' ').trim();
+}
 
 function goiGemini_(file, projects, capCha) {
   const key = prop_('GEMINI_KEY');
@@ -385,7 +395,7 @@ function goiGemini_(file, projects, capCha) {
     '- ngay: ngày ban hành dạng dd.mm.yyyy (ngày ghi ở dòng "…, ngày … tháng … năm …"; nếu không có thì "")',
     '- co_quan: cơ quan ban hành viết gọn (vd "UBND tỉnh", "Sở Xây dựng", "Ban QLDA Giao thông", "UBND xã Ngũ Lạc")',
     '- so_hieu: số + loại văn bản viết gọn (vd "QĐ 5156", "CV 1674", "TTr 128", "BC 639", "TB 404"); dự thảo/không số thì ""',
-    '- trich_yeu: trích yếu ngắn gọn ≤ 15 từ, không lặp lại số hiệu',
+    '- trich_yeu: trích yếu ngắn gọn ≤ 10 từ, dùng chữ tắt quen thuộc (CTĐT, ĐXCTĐT, BTHT, GPMB, QHC, QHPK, KCN, KKT), không lặp lại số hiệu',
     '- nhan: một trong ' + JSON.stringify(NHAN),
     '- du_thao: true nếu là dự thảo/chưa ký/chưa đóng dấu',
     '- du_an_chinh: MÃ dự án phù hợp nhất trong danh sách dưới ("" nếu không có dự án nào phù hợp)',
@@ -430,7 +440,7 @@ function thuMucCha_(nodes) {
 function deXuatDuAnMoi_(dm, capCha, nodes, byId) {
   let cha = String(dm.thu_muc_cha || '').replace(/\\/g, '/').replace(/\/+$/, '');
   if (capCha.indexOf(cha) < 0) cha = (byId[dm.du_an_cha] && byId[dm.du_an_cha].path.split('/').slice(0, -1).join('/')) || '2. TỈNH';
-  const ten = sach_(dm.ten).slice(0, 90);
+  const ten = sach_(dm.ten, 45);
   let anhEm = [];
   const tree = readCache_();
   if (tree) {
@@ -536,7 +546,7 @@ function duyet_(req) {
   if (ids.length) {
     const payload = buildPayload_(), byId = {}; payload.nodes.forEach(n => byId[n.id] = n);
     const segs = thuMuc.split('/'), goc = segs.filter(s => !/^\d{4}$/.test(s));
-    const gocTai = goc[0] + ' - ' + goc[goc.length - 1].replace(/^\d+\.\s*/, '');
+    const gocTai = goc[goc.length - 1].replace(/^\d+\.\s*/, '');
     const m = ten.match(/^(\d{2}\.\d{2}\.\d{4}|xx\.xx\.\d{4})\s*\[[^\]]+\]\s*(.*?)(\.[A-Za-z0-9]{2,5})?$/);
     const nam = (ten.match(/\d{4}/) || [String(new Date().getFullYear())])[0];
     ids.forEach(id => {
