@@ -11,7 +11,7 @@ Dữ liệu không nằm trong repo: trang gọi Web App Apps Script (thư mục
 ## Cài phần Apps Script (một lần)
 
 1. script.google.com → mở dự án **So do quan he QH** (hoặc tạo mới).
-2. Dán 3 file trong `apps-script/`: `Code.gs`, `Api.gs` (tạo tệp kịch bản mới tên `Api`), `SoDo.html` (tệp HTML tên `SoDo`).
+2. Dán `apps-script/MotFile.gs` vào tệp `Mã`, `apps-script/Zalo.gs` vào tệp `Zalo`. Trong `Mã`, thay `__MAKHOA__` bằng mã khóa riêng (không đưa mã khóa thật lên GitHub).
 3. (Có thể bỏ qua) Mã khóa mặc định nằm trong code; API key Gemini nhập ở hộp Cài đặt của trang.
    - `MA_KHOA`: mã khóa tự đặt (dài, khó đoán)
    - `GEMINI_KEY`: API key Gemini (aistudio.google.com)
@@ -48,3 +48,15 @@ Tạo thêm tệp kịch bản `Zalo` trong dự án Apps Script, dán `Zalo.gs`
   5. Bộ bản vẽ QHC xã → tìm tên xã bằng tìm kiếm toàn văn Drive (không ra thì hỏi Gemini) → `6. QH CHUNG XÃ/Xã …/năm/Hồ sơ … (Zalo dd.mm.yyyy)`.
 - Nhật ký: tab `ZALO_NHAT_KY`. Bản tin 8h45: `_TIN MOI/dd.mm.yyyy - Bản tin Zalo` + thẻ "Zalo mới" ở mục Tải lên & duyệt.
 - Kế hoạch xếp có thêm thao tác `{op:"trungThi", id, voiId, neuKhac:{toId, sub, ten}}`.
+
+- File chờ duyệt bị Gemini quá tải (429/5xx) được tự phân loại lại, tối đa 3 file mỗi giờ.
+
+## Mục lục (`apps-script/muc-luc/`, dự án Apps Script "cap nhat danh muc")
+
+Dự án riêng: 21h hằng ngày ghi lại tab MỤC LỤC, THỐNG KÊ; 9h20 tải các link trong `hangcho-*.json`.
+Chỉ nhận file tên `hangcho-*.json`, không đụng `so-do-cache.json` và `ke-hoach-xep*.json`.
+
+## Khi sửa mã
+
+GitHub không tự đẩy mã sang Google. Sửa ở đây xong phải dán sang Apps Script, rồi **Triển khai → Quản lý các tùy chọn triển khai → ✏ → Phiên bản mới**.
+Chép ngược từ Google về thì phải đổi mã khóa thật trong tệp `Mã` thành `__MAKHOA__` trước.
