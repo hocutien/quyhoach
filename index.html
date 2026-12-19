@@ -146,7 +146,7 @@ dialog input{width:100%}
 
 <section id="p-muc" hidden>
   <div class="bar">
-    <input id="mq" type="search" placeholder="Tìm tên văn bản, số hiệu, cơ quan…" style="flex:1 1 240px">
+    <input id="mq" type="search" placeholder="Tìm tên, số hiệu, cơ quan, dự án (không cần dấu)…" style="flex:1 1 240px">
     <select id="mg" aria-label="Nhóm"><option value="">Mọi nhóm</option></select>
     <select id="mt" aria-label="Nhãn"><option value="">Mọi nhãn</option></select>
     <span class="hint" id="mcount"></span>
@@ -353,8 +353,11 @@ function select(id,center){
 const filt={cuthe:true,ketnoi:true,vb:true};
 Object.keys(filt).forEach(k=>{const b=$("f-"+k);b.onclick=()=>{filt[k]=!filt[k];b.setAttribute("aria-pressed",filt[k]);cy&&cy.edges("."+k).toggleClass("hidden",!filt[k])}});
 $("fit").onclick=()=>cy&&cy.animate({fit:{padding:30}},{duration:300});
-$("q").oninput=()=>{const s=$("q").value.trim().toLowerCase();cy.nodes().removeClass("match");if(!s)return;
-  const hits=NODES.filter(n=>n.label.toLowerCase().includes(s)||n.docs.some(d=>d.n.toLowerCase().includes(s)));
+/* Tìm không cần dấu; nhiều từ = phải có đủ; số hiệu (TTr 332) đi liền cụm */
+const khongDau=s=>String(s||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/đ/gi,"d").toLowerCase();
+const boTim=s=>{const w=khongDau(s).trim().replace(/\b(qd|cv|ttr|bc|tb|nq|kh|gm)\s+(?=\d)/g,"$1~").split(/\s+/).map(v=>v.replace("~"," "));return t=>{const k=khongDau(t);return w.every(v=>k.includes(v))}};
+$("q").oninput=()=>{const s=$("q").value.trim();cy.nodes().removeClass("match");if(!s)return;
+  const khop=boTim(s),hits=NODES.filter(n=>khop(n.label)||n.docs.some(d=>khop(d.n)));
   hits.forEach(n=>cy.getElementById(n.id).addClass("match"));
   if(hits.length===1)select(hits[0].id,true);else if(hits.length)cy.animate({fit:{eles:cy.collection(hits.map(n=>cy.getElementById(n.id))),padding:60}},{duration:300})};
 
@@ -367,8 +370,8 @@ function drawCatalog(){
   renderCatalog();
 }
 function renderCatalog(){
-  const s=$("mq").value.trim().toLowerCase(), g=$("mg").value, t=$("mt").value;
-  const rows=NODES.filter(n=>!g||n.g===g).flatMap(n=>n.docs.map(d=>({d,n}))).filter(({d,n})=>(!t||d.n.includes("["+t+"]"))&&(!s||d.n.toLowerCase().includes(s)||n.label.toLowerCase().includes(s)))
+  const s=$("mq").value.trim(), khop=boTim(s), g=$("mg").value, t=$("mt").value;
+  const rows=NODES.filter(n=>!g||n.g===g).flatMap(n=>n.docs.map(d=>({d,n}))).filter(({d,n})=>(!t||d.n.includes("["+t+"]"))&&(!s||khop(d.n+" "+n.label+" "+(d.s||""))))
     .sort((a,b)=>(b.d.d||"").localeCompare(a.d.d||""));
   $("mcount").textContent=rows.length+" văn bản";
   $("mbody").innerHTML=rows.slice(0,800).map(({d,n})=>{const tg=(d.n.match(/\[([^\]]+)\]/)||[])[1]||"";

@@ -3,7 +3,7 @@
 Trang theo dõi kho văn bản quy hoạch trên Google Drive (`QUY HOACH`):
 
 - **Sơ đồ**: quan hệ giữa các dự án, bấm ô để xem văn bản, kéo ô để đổi vị trí, thêm/xóa quan hệ.
-- **Mục lục**: toàn bộ văn bản, tìm theo tên, số hiệu, lọc theo nhóm và nhãn.
+- **Mục lục**: toàn bộ văn bản, tìm theo tên, số hiệu, dự án (không cần dấu, nhiều từ = phải có đủ), lọc theo nhóm và nhãn.
 - **Tải lên & duyệt**: kéo thả file → lên `_TIN MOI/Chờ duyệt` → Gemini đề xuất tên, thư mục, dự án liên quan → bấm **Duyệt** để đổi tên, đánh STT theo ngày ban hành, chuyển vào thư mục và chép bản sao.
 
 Dữ liệu không nằm trong repo: trang gọi Web App Apps Script (thư mục `apps-script/`) bằng mã khóa riêng.
@@ -11,7 +11,7 @@ Dữ liệu không nằm trong repo: trang gọi Web App Apps Script (thư mục
 ## Cài phần Apps Script (một lần)
 
 1. script.google.com → mở dự án **So do quan he QH** (hoặc tạo mới).
-2. Dán `apps-script/MotFile.gs` vào tệp `Mã`, `apps-script/Zalo.gs` vào tệp `Zalo`. Trong `Mã`, thay `__MAKHOA__` bằng mã khóa riêng (không đưa mã khóa thật lên GitHub).
+2. Dán `apps-script/MotFile.gs` vào tệp `Mã`, `apps-script/Zalo.gs` vào tệp `Zalo`, `apps-script/LienDoi.gs` vào tệp `LienDoi`. Trong `Mã`, thay `__MAKHOA__` bằng mã khóa riêng (không đưa mã khóa thật lên GitHub).
 3. (Có thể bỏ qua) Mã khóa mặc định nằm trong code; API key Gemini nhập ở hộp Cài đặt của trang.
    - `MA_KHOA`: mã khóa tự đặt (dài, khó đoán)
    - `GEMINI_KEY`: API key Gemini (aistudio.google.com)
@@ -49,7 +49,18 @@ Tạo thêm tệp kịch bản `Zalo` trong dự án Apps Script, dán `Zalo.gs`
 - Nhật ký: tab `ZALO_NHAT_KY`. Bản tin 8h45: `_TIN MOI/dd.mm.yyyy - Bản tin Zalo` + thẻ "Zalo mới" ở mục Tải lên & duyệt.
 - Kế hoạch xếp có thêm thao tác `{op:"trungThi", id, voiId, neuKhac:{toId, sub, ten}}`.
 
+- Tên file/thư mục do script đặt tối đa 100 ký tự (hàm `sach_`), để đường dẫn trên máy không quá 200 ký tự. Thư mục xã chỉ đặt "Xã …".
 - File chờ duyệt bị Gemini quá tải (429/5xx) được tự phân loại lại, tối đa 3 file mỗi giờ.
+
+## Tra cứu liên đới (`apps-script/LienDoi.gs`)
+
+Chạy ké lịch mỗi giờ của Zalo: OCR tối đa 5 văn bản mới, lấy các số hiệu được dẫn (đủ loại, số, ngày) rồi nối với văn bản có trong kho.
+
+- Tab `TRA CỨU LIÊN ĐỚI`: gõ số hiệu, dự án, xã vào ô B1 → văn bản, dẫn tới đâu, được văn bản nào dẫn, dự án liên đới.
+- Tab `VB CẦN BỔ SUNG`: văn bản được từ 3 văn bản trở lên dẫn mà kho chưa có. Tab ẩn `LD_DULIEU`: dữ liệu nền.
+- Chạy tay: hàm `lienDoiNgay`.
+
+Đổi tên thư mục dự án thì sửa luôn cột Thư mục ở `SD_DUAN` và đường dẫn ở `SD_TUKHOA`, nếu không lần quét sau sẽ sinh dòng "Chưa xếp".
 
 ## Mục lục (`apps-script/muc-luc/`, dự án Apps Script "cap nhat danh muc")
 
