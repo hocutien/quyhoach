@@ -46,6 +46,9 @@ Tạo thêm tệp kịch bản `Zalo` trong dự án Apps Script, dán `Zalo.gs`
      (theo tab `SD_TUKHOA`, xét trên tên file + trích yếu) → xếp thẳng, đánh STT.
   4. Còn mơ hồ → `_TIN MOI/Chờ duyệt` + Gemini đề xuất → duyệt trên trang.
   5. Bộ bản vẽ QHC xã → tìm tên xã bằng tìm kiếm toàn văn Drive (không ra thì hỏi Gemini) → `6. QH CHUNG XÃ/Xã …/năm/Hồ sơ … (Zalo dd.mm.yyyy)`.
+- Mỗi lượt 200 giây, chừa 80 giây cuối cho bước xếp bộ bản vẽ. Bản vẽ rõ tên (QH05…, -Model, TMTH…) không OCR; tên mở đầu bằng ngày hoặc có chữ công văn/báo cáo… không tính là bản vẽ.
+- File nằm trong `Chờ duyệt` mà không có dòng HÀNG CHỜ (lượt trước bị ngắt) được phân loại lại, 1 file mỗi giờ.
+- Kế hoạch xếp chuyển file đang ở HÀNG CHỜ thì dòng đó tự ghi "Đã xếp".
 - Nhật ký: tab `ZALO_NHAT_KY`. Bản tin 8h45: `_TIN MOI/dd.mm.yyyy - Bản tin Zalo` + thẻ "Zalo mới" ở mục Tải lên & duyệt.
 - Kế hoạch xếp có thêm thao tác `{op:"trungThi", id, voiId, neuKhac:{toId, sub, ten}}`.
 
@@ -65,6 +68,7 @@ Chạy ké lịch mỗi giờ của Zalo: OCR tối đa 5 văn bản mới, lấ
 ## Mục lục (`apps-script/muc-luc/`, dự án Apps Script "cap nhat danh muc")
 
 Dự án riêng: 21h hằng ngày ghi lại tab MỤC LỤC, THỐNG KÊ; 9h20 tải các link trong `hangcho-*.json`.
+Mục lục lấy danh sách qua Drive API, 20 thư mục mỗi lần gọi (~15 giây; cách cũ hỏi từng file nên quá 6 phút).
 Chỉ nhận file tên `hangcho-*.json`, không đụng `so-do-cache.json` và `ke-hoach-xep*.json`.
 
 ## Khi sửa mã

@@ -125,7 +125,7 @@ function xuLyZaloTuDong() {
   if (!lock.tryLock(5000)) return;
   const t0 = Date.now();
   try {
-    xuLyZalo_(200000); thuLaiGemini_(t0 + 200000);
+    xuLyZalo_(200000); thuLaiGemini_(t0 + 200000); nhatMoCoi_(t0 + 200000);
     if (Date.now() < t0 + 240000) try { capNhatLienDoi_(t0 + 270000); } catch (x) { Logger.log('Liên đới: ' + x); }
   } finally { lock.releaseLock(); }
 }
@@ -142,6 +142,22 @@ function thuLaiGemini_(hetGio) {
     try { phanLoai_(String(v[i][8]), i + 2, null); } catch (x) { Logger.log('Thử lại Gemini, dòng ' + (i + 2) + ': ' + x); }
   }
   return n;
+}
+
+/** File nằm trong Chờ duyệt mà không có dòng HÀNG CHỜ (lượt trước bị Google ngắt giữa chừng) → phân loại lại, 1 file mỗi giờ. */
+function nhatMoCoi_(hetGio) {
+  if (Date.now() > hetGio) return;
+  try {
+    const sh = SpreadsheetApp.openById(SHEET_ID).getSheetByName(TAB_QUEUE), co = idsTrongKeHoach_();
+    if (sh.getLastRow() > 1) sh.getRange(2, 9, sh.getLastRow() - 1, 1).getValues().forEach(r => co[String(r[0])] = 1);
+    const it = getPath_(INBOX_PATH, true).getFiles();
+    while (it.hasNext()) {
+      const f = it.next();
+      if (co[f.getId()] || !/\.(pdf|docx?|xlsx?|jpe?g|png)$/i.test(f.getName()) || f.getSize() > ZALO_GEMINI_MAX) continue;
+      if (Date.now() - f.getLastUpdated().getTime() < 30 * 60000) continue;
+      phanLoai_(f.getId(), null, 'Zalo (tự động)'); return;
+    }
+  } catch (x) { Logger.log('Nhặt file sót: ' + x); }
 }
 
 /* ---------- Xử lý chính ---------- */
@@ -163,7 +179,7 @@ function xuLyZalo_(maxMs) {
 
   const shLog = soNhatKy_(ss);
   const ghi = (f, ketQua, dich, ghiChu) => { // ghi ngay để lượt chạy bị ngắt giữa chừng vẫn còn nhật ký
-    try { shLog.appendRow([new Date(), f.getName(), ketQua, dich || '', ghiChu || '', f.getId(), f.getUrl()]); SpreadsheetApp.flush(); } catch (x) {}
+    try { shLog.appendRow([new Date(), f.getName(), ketQua, dich || '', ghiChu || '', f.getId(), f.getUrl()]); SpreadsheetApp.flush(); } catch (x) { Logger.log('Không ghi được nhật ký: ' + x); }
   };
   const trungKho = []; // {t, path} file trùng kho → dùng đoán dự án cho bộ hồ sơ cùng lần tải
   const md5Kho = chiMucMd5_();
@@ -174,7 +190,7 @@ function xuLyZalo_(maxMs) {
   const banVe = [];
 
   for (const f of files) {
-    if (Date.now() - t0 > maxMs) { kq.conLai++; continue; }
+    if (Date.now() - t0 > maxMs - 80000) { kq.conLai++; continue; } // chừa 80 giây xếp bộ hồ sơ, không thì bản vẽ kẹt mãi
     try {
       const md5 = md5Cua_(f.getId());
       if (md5 && md5Kho[md5] && md5Kho[md5].id !== f.getId()) {
@@ -187,6 +203,7 @@ function xuLyZalo_(maxMs) {
       if (/\.(zip|rar|7z)$/i.test(ten)) {
         f.moveTo(thuMucCon_(zalo, ZALO_KLQ)); kq.klq++; ghi(f, 'Không liên quan', ZALO_KLQ, 'File nén (sổ mục kê) – không lưu kho'); continue;
       }
+      if (banVeRo_(ten)) { banVe.push({ f, chu: '' }); continue; }
       const mime = f.getMimeType();
       const ocr = { loi: '' };
       const chu = (f.getSize() <= ZALO_OCR_MAX && /pdf|image|word|google-apps\.document|text\//i.test(mime) && !/sheet|presentation/i.test(mime)) ? docChuDau_(f, ocr) : '';
@@ -212,7 +229,6 @@ function xuLyZalo_(maxMs) {
         f.moveTo(thuMucCon_(zalo, ZALO_FILE_LON)); kq.chuaRo++;
         ghi(f, 'File lớn – xếp tay', ZALO_FILE_LON, 'Trên ' + (ZALO_GEMINI_MAX >> 20) + ' MB, không gửi Gemini' + (khop.duAn ? ' – gợi ý: ' + khop.ds.join(', ') : '')); continue;
       }
-      if (Date.now() - t0 > maxMs - 60000) { kq.conLai++; continue; } // để lượt sau, tránh bị ngắt
       f.moveTo(getPath_(INBOX_PATH, true));
       let ghiChu = (ocr.loi ? 'OCR lỗi ' + ocr.loi + '; ' : '') + (!vb.so ? 'Chưa đọc được số hiệu' : !vb.ngay ? 'Chưa đọc được ngày' : !khop.duAn ? 'Không khớp từ khóa dự án' : !khopTy.duAn ? 'Dự án chỉ thấy trong thân văn bản (' + khop.ds.join(', ') + ')' : 'Khớp nhiều dự án: ' + khop.ds.join(', '));
       try { const r = phanLoai_(f.getId(), null, 'Zalo (tự động)'); ghiChu += ' → Gemini: ' + r.thuMuc; } catch (x) { ghiChu += ' → Gemini lỗi: ' + String(x.message || x).slice(0, 80); }
@@ -233,8 +249,18 @@ function xuLyZalo_(maxMs) {
 }
 
 /* ---------- Bộ hồ sơ bản vẽ QHC xã ---------- */
+/** Tên mở đầu bằng ngày (19.12.2026, 04-12-26) hoặc có chữ công văn, báo cáo… là văn bản, không phải bản vẽ. */
+function laVanBan_(ten) {
+  const s = boDau_(ten).toLowerCase().replace(/[_\s]+/g, ' ');
+  return /^\d{1,2}[.\-]\d{1,2}[.\-]\d{2,4}/.test(s) || /(^|[^a-z])(cv|ttr|bc|qd|cong van|to trinh|bao cao|quyet dinh|dang ky|cam ket|de nghi|giay moi|thong bao)([^a-z]|$)/.test(s);
+}
+/** Bản vẽ/thuyết minh nhận ra ngay từ tên (QH05…, -Model, Layout1, TMTH…) → khỏi OCR. */
+function banVeRo_(ten) {
+  return !laVanBan_(ten) && /^QH[-_ ]?\d{1,2}|layout\d*\.|-model\.|^\d{1,2}[.\-_ ]+ *so ?do|^tm(th)?[-_ ]|^thuyet ?minh/i.test(boDau_(ten));
+}
 function laBanVe_(ten, vb) {
   if (vb.so && vb.ngay) return false;
+  if (laVanBan_(ten)) return false;
   return /^(\d{1,2}[.\-_ ]|QH\d{1,2}[._ \-])|layout\d*\.|-model\.|bando|ban ?do|sodo|so ?do|ban ?ve|banve|thuy[eế]t ?minh|^tm[ _]|quy ?dinh ?quan ?ly|ph[uụ] ?l[uụ]c|^qhc[ _]/i.test(ten);
 }
 
@@ -266,7 +292,7 @@ function xepBoHoSo_(ds, zalo, t0, maxMs, ghi, trungKho) {
   }
   const gan = {}; // fileId -> tên xã (thường)
   const timTheoXa = ten => {
-    const q = "'" + ZALO_ID + "' in parents and trashed = false and fullText contains '\"quy hoạch chung xã " + ten.replace(/'/g, '') + "\"'";
+    const q = "'" + ZALO_ID + "' in parents and trashed = false and (fullText contains '\"quy hoạch chung xã " + ten.replace(/'/g, '') + "\"' or fullText contains '\"quy hoạch chung đô thị " + ten.replace(/'/g, '') + "\"')";
     const it = DriveApp.searchFiles(q), ids = [];
     while (it.hasNext()) ids.push(it.next().getId());
     return ids;
@@ -346,7 +372,7 @@ function hoiXaGemini_(file) {
   const prompt = 'Đây là 1 file trong bộ hồ sơ quy hoạch chung xã/phường (tỉnh Vĩnh Long, khu vực Trà Vinh cũ). ' +
     'Đọc khung tên/trang bìa, trả JSON: {"xa": tên xã/phường được lập quy hoạch (chỉ tên, vd "Long Hữu"), ' +
     '"xa_cu": các xã cũ sáp nhập + huyện cũ nếu văn bản ghi (vd "Ninh Thới + Phong Phú + Phong Thạnh, Cầu Kè cũ"), hoặc "", ' +
-    '"la_qhc_xa": true nếu đây là đồ án QUY HOẠCH CHUNG XÃ, false nếu là đồ án khác (QH chi tiết/phân khu khu công nghiệp, dự án giao thông…), ' +
+    '"la_qhc_xa": true nếu đây là đồ án QUY HOẠCH CHUNG của một xã/phường hoặc đô thị thuộc xã (vd "Quy hoạch chung đô thị Càng Long" → xa = "Càng Long"), false nếu là đồ án khác (QH chi tiết/phân khu khu công nghiệp, dự án giao thông…), ' +
     '"ten_qh": tên đồ án/dự án đúng như khung tên (vd "Điều chỉnh tổng thể QHCT Khu công nghiệp Long Đức")}. Không đoán.';
   const body = { contents: [{ role: 'user', parts: [part, { text: prompt }] }], generationConfig: { responseMimeType: 'application/json', temperature: 0 } };
   const url = 'https://generativelanguage.googleapis.com/v1beta/models/' + model + ':generateContent?key=' + key;
@@ -393,10 +419,21 @@ function phanTichVB_(chu) {
     out.loai = map[dau] || 'CV';
     out.so = out.loai + ' ' + ms[1] + (ms[2] ? '-' + ms[2] : '');
   }
+  let ngayKySo = '';
+  if (!ms) { // "Số: /STC-QLĐTC … 13412 Vĩnh Long, ngày 21 tháng 12 năm 2026"
+    const a = flat.slice(0, 1500).match(/Số\s*:?\s*\/\s*([A-ZĐ][A-ZĐa-zđ0-9&.]*(?:-[A-ZĐa-zđ0-9&.]+)*)/);
+    const b = a && flat.slice(0, 1500).match(/(?:^|\s)(\d{1,6})\s+[A-ZĐ][^\d,]{2,25},\s*ngày\s*(\d{1,2})\s*tháng\s*(\d{1,2})\s*năm\s*(20\d{2})/);
+    if (b) {
+      out.loai = { 'QĐ': 'QĐ', 'NQ': 'NQ', 'BC': 'BC', 'TTR': 'TTr', 'KH': 'KH', 'GM': 'GM', 'TB': 'TB' }[a[1].split('-')[0].toUpperCase()] || 'CV';
+      out.so = out.loai + ' ' + b[1];
+      ngayKySo = ('0' + b[2]).slice(-2) + '.' + ('0' + b[3]).slice(-2) + '.' + b[4];
+    }
+  }
   const iSo = ms ? flat.indexOf(ms[0]) : 0;
   const mn = flat.slice(Math.max(0, iSo - 120), iSo + 320).match(/ngày\s*(\d{1,2})\s*tháng\s*(\d{1,2})\s*năm\s*(20\d{2})/i);
   if (mn) out.ngay = ('0' + mn[1]).slice(-2) + '.' + ('0' + mn[2]).slice(-2) + '.' + mn[3];
-  const dauVB = flat.slice(0, Math.max(0, flat.search(/Số\s*:?\s*\d/)) || 400);
+  if (ngayKySo) out.ngay = ngayKySo;
+  const dauVB = flat.slice(0, Math.max(0, flat.search(/Số\s*:?\s*[\d\/]/)) || 400);
   out.coQuan = coQuan_(dauVB || flat.slice(0, 400));
   const loaiChu = { 'QĐ': 'QUYẾT ĐỊNH', 'NQ': 'NGHỊ QUYẾT', 'BC': 'BÁO CÁO', 'TTr': 'TỜ TRÌNH', 'KH': 'KẾ HOẠCH', 'GM': 'GIẤY MỜI', 'TB': 'THÔNG BÁO', 'ĐA': 'ĐỀ ÁN' }[out.loai];
   let ty = '';
@@ -405,7 +442,7 @@ function phanTichVB_(chu) {
     if (i >= 0) ty = flat.slice(i + loaiChu.length, i + loaiChu.length + 400);
   }
   if (!ty) { const v = flat.match(/V\/v\s*(.{5,300})/); if (v) ty = v[1]; }
-  ty = ty.split(/\s(Căn cứ (?!Tỉnh ủy)|Kính gửi|Thực hiện|Nhằm|Theo đề nghị|Qua |HỘI ĐỒNG NHÂN|ỦY BAN NHÂN|Ngày \d|_{3,})/)[0];
+  ty = ty.split(/\s(Căn cứ (?!Tỉnh ủy)|CỘNG H[ÒO]|Kính gửi|Thực hiện|Nhằm|Theo đề nghị|Qua |HỘI ĐỒNG NHÂN|ỦY BAN NHÂN|Ngày \d|_{3,})/)[0];
   ty = ty.replace(/^(Về việc|V\/v|về)\s*/i, '').replace(/[“”"]/g, '').trim();
   out.tyDay = ty.slice(0, 300);
   out.trichYeu = ty.split(/\s+/).slice(0, 16).join(' ').replace(/[,;:\-–]+$/, '');
@@ -475,7 +512,7 @@ function khopTuKhoa_(text, ds, byId) {
     if (hit[k.muc].every(h => h.path !== path)) hit[k.muc].push({ path, tu: m[0], nhan: k.nhan });
   });
   // QHC xã: "quy hoạch chung xã X" → thư mục xã nếu đã có
-  const mx = s.match(/quy hoạch chung xã\s+([A-ZÀ-Ỹa-zà-ỹ]+(?:\s+[A-ZÀ-Ỹa-zà-ỹ]+)?)/i);
+  const mx = s.match(/quy hoạch chung (?:xã|đô thị)\s+([A-ZÀ-Ỹa-zà-ỹ]+(?:\s+[A-ZÀ-Ỹa-zà-ỹ]+)?)/i);
   if (mx) {
     const p = thuMucXa_(mx[1]);
     if (p && hit[3].every(h => h.path !== p)) hit[3].push({ path: p, tu: mx[0], nhan: '' });

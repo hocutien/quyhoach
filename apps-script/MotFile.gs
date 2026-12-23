@@ -663,6 +663,22 @@ function chayKeHoach_() {
   return ketQua;
 }
 
+/** File chuyển theo kế hoạch mà đang nằm trong HÀNG CHỜ → ghi "Đã xếp", khỏi bấm Duyệt nhầm lần nữa. */
+function dongHangCho_(id, ten, dich) {
+  try {
+    const sh = SpreadsheetApp.openById(SHEET_ID).getSheetByName(TAB_QUEUE);
+    if (!sh || sh.getLastRow() < 2) return;
+    const v = sh.getRange(2, 1, sh.getLastRow() - 1, 9).getValues();
+    v.forEach((r, i) => {
+      if (String(r[8]) !== id || String(r[5]).trim() !== 'Chờ duyệt') return;
+      const seg = []; let d = dich;
+      while (d && d.getId() !== ROOT_ID) { seg.unshift(d.getName()); const p = d.getParents(); d = p.hasNext() ? p.next() : null; }
+      sh.getRange(i + 2, 2, 1, 2).setValues([[ten, seg.join('/')]]);
+      sh.getRange(i + 2, 6, 1, 2).setValues([['Đã xếp', true]]);
+    });
+  } catch (x) { Logger.log('HÀNG CHỜ: ' + x); }
+}
+
 function chayOp_(o, cham) {
   if (o.op === 'move' || o.op === 'copy') {
     let dich = o.toId ? DriveApp.getFolderById(o.toId) : getPath_(o.to, true);
@@ -674,6 +690,7 @@ function chayOp_(o, cham) {
     if (o.op === 'copy') f.makeCopy(ten, dich);
     else { f.moveTo(dich); if (f.getName() !== ten) f.setName(ten); }
     cham[dich.getId()] = 1;
+    if (o.op === 'move') dongHangCho_(o.id, ten, dich);
     return dich.getName() + '/' + ten;
   }
   if (o.op === 'ren') {

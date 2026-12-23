@@ -46,38 +46,63 @@ function batTuDong() {
 
 function nat_(a, b) { return a.localeCompare(b, 'vi', { numeric: true }); }
 
-function walk_(folder, path, pathIds, files, folders) {
-  const node = { id: folder.getId(), name: folder.getName(), type: 'folder', url: folder.getUrl(), children: [], n: 0 };
-  folders[node.id] = node;
-  const subs = [];
-  const it = folder.getFolders();
-  while (it.hasNext()) {
-    const f = it.next();
-    if (path.length === 0 && EXCLUDE.indexOf(f.getName()) >= 0) continue;
-    subs.push(f);
+/** Lấy toàn bộ kho theo từng tầng thư mục bằng Drive API (20 thư mục mỗi lần gọi, URL tối đa ~2 KB) – DriveApp hỏi từng file nên quá 6 phút. */
+function layCon_(ids) {
+  const con = {}, H = { headers: { Authorization: 'Bearer ' + ScriptApp.getOAuthToken() }, muteHttpExceptions: true };
+  ids.forEach(id => con[id] = []);
+  for (let i = 0; i < ids.length; i += 20) {
+    const q = '(' + ids.slice(i, i + 20).map(id => "'" + id + "' in parents").join(' or ') + ') and trashed = false';
+    let page = '';
+    do {
+      const url = 'https://www.googleapis.com/drive/v3/files?pageSize=1000&fields=' +
+        encodeURIComponent('nextPageToken,files(id,name,mimeType,size,modifiedTime,webViewLink,parents)') +
+        '&q=' + encodeURIComponent(q) + (page ? '&pageToken=' + encodeURIComponent(page) : '');
+      let r = UrlFetchApp.fetch(url, H);
+      for (let lan = 0; lan < 3 && (r.getResponseCode() === 429 || r.getResponseCode() >= 500); lan++) { Utilities.sleep(2000 * (lan + 1)); r = UrlFetchApp.fetch(url, H); }
+      if (r.getResponseCode() !== 200) throw new Error('Drive API ' + r.getResponseCode() + ': ' + r.getContentText().slice(0, 200)); // dừng hẳn, không ghi mục lục thiếu
+      const j = JSON.parse(r.getContentText());
+      (j.files || []).forEach(f => (f.parents || []).forEach(p => { if (con[p]) con[p].push(f); }));
+      page = j.nextPageToken || '';
+    } while (page);
   }
-  subs.sort((a, b) => nat_(a.getName(), b.getName()));
-  subs.forEach(f => {
-    const c = walk_(f, path.concat(f.getName()), pathIds.concat(f.getId()), files, folders);
+  return con;
+}
+
+function quetKho_(files, folders) {
+  const FD = 'application/vnd.google-apps.folder', con = {};
+  let tang = [ROOT_ID];
+  while (tang.length) {
+    const c = layCon_(tang), sau = [];
+    tang.forEach(id => {
+      con[id] = c[id].filter(f => !(id === ROOT_ID && f.mimeType === FD && EXCLUDE.indexOf(f.name) >= 0));
+      con[id].forEach(f => { if (f.mimeType === FD && !con[f.id]) sau.push(f.id); });
+    });
+    tang = sau;
+  }
+  return walk_({ id: ROOT_ID, name: 'QUY HOACH', webViewLink: 'https://drive.google.com/drive/folders/' + ROOT_ID }, [], [], files, folders, con);
+}
+
+function walk_(folder, path, pathIds, files, folders, con) {
+  const node = { id: folder.id, name: folder.name, type: 'folder', url: folder.webViewLink, children: [], n: 0 };
+  folders[node.id] = node;
+  const FD = 'application/vnd.google-apps.folder', ds = con[folder.id] || [];
+  ds.filter(f => f.mimeType === FD).sort((a, b) => nat_(a.name, b.name)).forEach(f => {
+    const c = walk_(f, path.concat(f.name), pathIds.concat(f.id), files, folders, con);
     node.children.push(c);
     node.n += c.n;
   });
 
-  const fl = [];
-  const fi = folder.getFiles();
-  while (fi.hasNext()) fl.push(fi.next());
-  fl.sort((a, b) => nat_(a.getName(), b.getName()));
-  const inCopyFolder = /\(bản sao\)/i.test(folder.getName());
-  fl.forEach(f => {
-    if (f.getId() === SHEET_ID) return;
-    const name = f.getName();
+  const inCopyFolder = /\(bản sao\)/i.test(folder.name);
+  ds.filter(f => f.mimeType !== FD).sort((a, b) => nat_(a.name, b.name)).forEach(f => {
+    if (f.id === SHEET_ID) return;
+    const name = f.name;
     const m = name.match(RE);
     const tag = m ? m[3].trim() : '';
     const isCopy = tag === TAG_COPY || inCopyFolder;
-    const fn = { id: f.getId(), name: name, type: 'file', url: f.getUrl(), tag: tag, date: m ? m[2] : '', copy: isCopy };
+    const fn = { id: f.id, name: name, type: 'file', url: f.webViewLink, tag: tag, date: m ? m[2] : '', copy: isCopy };
     node.children.push(fn);
     node.n++;
-    files.push({ node: fn, name: name, m: m, path: path, pathIds: pathIds, size: f.getSize(), mime: f.getMimeType(), updated: f.getLastUpdated(), copy: isCopy, copies: [], id: fn.id, url: fn.url });
+    files.push({ node: fn, name: name, m: m, path: path, pathIds: pathIds, size: Number(f.size || 0), mime: f.mimeType, updated: new Date(f.modifiedTime), copy: isCopy, copies: [], id: fn.id, url: fn.url });
   });
   return node;
 }
@@ -105,9 +130,8 @@ function ngay_(s) {
 
 function capNhatMucLuc() {
   const ss = ss_();
-  const rootFolder = DriveApp.getFolderById(ROOT_ID);
   const files = [], folders = {};
-  const tree = walk_(rootFolder, [], [], files, folders);
+  const tree = quetKho_(files, folders);
 
   const goc = {};
   files.forEach(f => {
